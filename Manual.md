@@ -1018,6 +1018,7 @@ What was done to each viewer, kept for good: every ban, timeout, deleted message
 
 - **Nothing is removed.** An entry that no longer stands is marked instead: *Lifted* once the viewer was unbanned (and by whom), *Expired* once a timeout ran out, *Acknowledged* once a warning was confirmed, *Invalid* when you set it aside yourself.
 - **Two columns can be changed, and a change is saved at once.** Untick **Counts** for an entry that was a mistake, and write into **Note** what a later reader should know. The entry itself stays as it was written.
+- **Reset Viewer...** sets the picked viewer back to 0, for someone who has earned a fresh start. Nothing is deleted: their entries move to `Settings/user-history.bak` and stay there, the list keeps a line saying when it happened and how many entries moved, and their Streamer.bot user variables count from 0 again.
 - **The history follows the viewer's ID**, so it stays with them through a change of name. Each time the stream goes live the names are compared with Twitch; the list then shows who used to be called what, and how often they have renamed. Search finds a viewer under an earlier name too.
 - **TwitchSentry's own actions** carry the module that took them. What a moderator did carries the moderator's name, as far as Twitch reports it; for a deleted message Twitch names nobody.
 
