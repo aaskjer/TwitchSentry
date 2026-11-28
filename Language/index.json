@@ -2,32 +2,32 @@
   {
     "code": "en",
     "name": "English",
-    "version": 16
+    "version": 17
   },
   {
     "code": "de",
     "name": "Deutsch",
-    "version": 15
+    "version": 16
   },
   {
     "code": "es",
     "name": "Español",
-    "version": 14
+    "version": 15
   },
   {
     "code": "fr",
     "name": "Français",
-    "version": 14
+    "version": 15
   },
   {
     "code": "pt-BR",
     "name": "Português (Brasil)",
-    "version": 14
+    "version": 15
   },
   {
     "code": "nl",
     "name": "Nederlands",
-    "version": 6,
+    "version": 7,
     "by": "dutchyray"
   }
 ]

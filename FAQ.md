@@ -250,7 +250,7 @@ Cleanup of rules and suggestions that no longer turn up in recent violations. Wi
 
 **Q: Where can I see what was removed?**
 
-Under Results: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message the Spam Filter and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log page has a day list at the top, and the two message logs have search and a per-account filter.
+Under Results: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message the Spam Filter and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log page has a day list at the top, and the two message logs have search and a per-account filter. The **User History** is the view per person rather than per day: every ban, timeout, deleted message and warning a viewer ever got, from TwitchSentry and from your moderators.
 
 ---
 

@@ -124,6 +124,7 @@ PROFILE_EXCLUDED = [
     "dryRunEnabled", "dryRunMinutes", "easterEggs",
     "useToastNotifications", "toastNotifyUpdates", "toastNotifyDeckActions", "toastNotifyDeckProblems",
     "toastNotifySilentBots", "toastNotifyViewbotAlarm", "toastNotifyFeedPatterns", "toastNotifyStreamSummary", "autoArmFeedPatterns", "spamFeedEnabled",
+    "uhKeepHistory", "uhMirrorUserVars",
     "toastNotifyDeletions", "toastNotifyTimeouts", "toastNotifyBans", "toastNotifyWordFilter", "toastNotifyNuke",
     "toastNotifyWordSync", "toastNotifyWarns", "toastNotifyWarnActions", "toastNotifyRaids",
     "toastNotifyRaidActions", "toastNotifyAutoModDenied", "toastNotifyAutoModAllowed",

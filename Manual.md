@@ -171,6 +171,22 @@ Behaviour shared by every module: whether to speak through your bot account, whe
 
 Then the **exemptions** — followers, subscribers, VIPs, named viewers and Streamer.bot groups — which apply to the six modules that take action on a message (followers are read from Twitch when Streamer.bot starts and kept in `Cache/followers.txt`; a new follow counts the moment it arrives unless Follow Wave Protection takes the account for a bot, and an unfollow drops out at the next start), and **test mode**'s duration and wording. The whitelist and **Always Allowed** are on the [Link Filter](#link-filter) page.
 
+### User lists as Streamer.bot groups
+
+Four user lists are also kept as groups in Streamer.bot (Settings > Groups), where your other actions can read them:
+
+| List | Streamer.bot group |
+|---|---|
+| General Settings → Exemptions: 'Exclude Single Users' | `TwitchSentry Excluded` |
+| General Settings → Exemptions: 'Trusted Users' | `TwitchSentry Trusted` |
+| Raid Protection → Raid Window: 'Trusted Raiders' | `TwitchSentry Trusted Raiders` |
+| Voting → Exemptions: 'Excluded Users' | `TwitchSentry Vote Excluded` |
+
+- **The list decides.** A name added to or removed from a list, in the window or with a chat command, is added to or removed from its group. Nothing travels the other way on its own.
+- **A group changed in Streamer.bot is asked about.** The next time the settings window opens it shows what differs and lets you choose per list: keep TwitchSentry's list (the group is made to match) or take the group's list (the list is changed and saved). Left undecided, nothing changes and the question comes back.
+- **A lost settings file empties nothing.** While `configs.json` is missing or does not hold a list, the modules go by the group instead, and the window offers the group's names back.
+- **Streamer.bot only takes viewers it has already seen** into a group. A name it does not know yet stays on the list, counts there as always, and joins the group once that viewer has been in your chat.
+
 ### Chat Bot badge (optional)
 
 Twitch gives its **Chat Bot** badge to messages a bot account posts through a Twitch application, never to the broadcaster's own account and never to a message posted the usual way. With an application of your own, every chat message a module writes goes out that way: the same bot account, the same words, with the badge beside the name. They all go through one action, **Chat**. If Twitch refuses, the message still goes out as before, only without the badge, and the Status Log says why; a setup Twitch keeps refusing is left alone for ten minutes, or until you save the settings, so it never slows the chat down. *Send As Action* does not come along: Twitch's API takes plain text, so a message with the badge is never in italics.
@@ -993,6 +1009,26 @@ word to change, so these viewers get the third form instead.
 Every action involving a viewer on the day picked at the top, filterable by module and by result, with the raw line underneath. This is the page for *what happened*. Each module brings its own columns, and **Details** holds whatever a line says that has no column of its own, such as the changes of a Word Filter sync. A removed message has a **Message** column, so you can judge the removal without opening another page.
 
 Each day starts a new `action-log.txt` at midnight, and so does every other log in the `Logs` folder except the Clean Chat Log. The day before is moved aside in the same folder as `action-log-2026-11-24.txt` and so on, and nothing is deleted; the day list at the top of the page reads them, newest first, the way the Status Log picks a day of the Streamer.bot log. The Home counters still count the older days, the stream summary reads every day a stream ran through, and the Spam Learner's History Lines reach back into them, so a new day does not start its memory from nothing.
+
+## User History
+
+<img width="926" alt="User History" src="Utilities/screenshots/user-history.png" />
+
+What was done to each viewer, kept for good: every ban, timeout, deleted message, warning, restriction and unban, whether TwitchSentry did it or one of your moderators. The Action Log tells you what happened on a day; this page tells you what has happened to a person.
+
+- **Nothing is removed.** An entry that no longer stands is marked instead: *Lifted* once the viewer was unbanned (and by whom), *Expired* once a timeout ran out, *Acknowledged* once a warning was confirmed, *Invalid* when you set it aside yourself.
+- **Two columns can be changed, and a change is saved at once.** Untick **Counts** for an entry that was a mistake, and write into **Note** what a later reader should know. The entry itself stays as it was written.
+- **The history follows the viewer's ID**, so it stays with them through a change of name. Each time the stream goes live the names are compared with Twitch; the list then shows who used to be called what, and how often they have renamed. Search finds a viewer under an earlier name too.
+- **TwitchSentry's own actions** carry the module that took them. What a moderator did carries the moderator's name, as far as Twitch reports it; for a deleted message Twitch names nobody.
+
+**Recording.** 'Keep A User History' writes each action into `Settings/user-history.jsonl` the moment it happens. 'Write To Streamer.bot User Variables' copies the history into each viewer's user variables, where Streamer.bot shows it and your other actions can read it:
+
+| User variable | Holds |
+|---|---|
+| `ts_bans`, `ts_timeouts`, `ts_deletes`, `ts_warns` | How many of each still count: an entry marked *Invalid* does not, a lifted or expired one does. |
+| `ts_history` | The entries as JSON: when (to the minute), what, by whom, the module, the seconds, the reason and the mark, plus the earlier names. No message text. |
+
+The copy is made once TwitchSentry has taken no action for half a minute and stops again the moment it acts, so a bot wave is never slowed down by it. Accounts that were treated alike in the same minute are written in one call, which is why even a wave of hundreds takes a few seconds.
 
 ## Status Log
 
