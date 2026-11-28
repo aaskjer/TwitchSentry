@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 40,
+ "version": 41,
  "since": 36,
  "changes": [
   {
@@ -37,6 +37,15 @@
    "category": "spam",
    "id": "1612453147",
    "login": "breathlessmonograph3b",
+   "reports": 1
+  },
+  {
+   "v": 41,
+   "at": "2026-11-28T17:04:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076701158",
+   "login": "nevbv70",
    "reports": 1
   }
  ]
