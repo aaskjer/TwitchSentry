@@ -69,7 +69,8 @@ every decision. It runs entirely inside Streamer.bot, with nothing to pay for an
   [Check Link](Manual.md#check-link) scans URLs with VirusTotal and IPQualityScore.
   [Voting](Manual.md#voting) lets chat vote someone out, never anyone above VIP.
 - ↩️ **Undo for every module.** `!tsundo` takes back the last action, whichever module took it. Action, spam,
-  clean-chat and status logs show what happened and why.
+  clean-chat and status logs show what happened and why, and the [User History](Manual.md#user-history) keeps
+  what was done to each viewer, by TwitchSentry and by your moderators.
 - 🎛️ **Control from anywhere.** [Deck Buttons](Manual.md#deck-buttons) on a Stream Deck, a Streamer.bot Deck or
   the OBS dock switch profiles and modules. [Notifications](Manual.md#notifications) go to Discord, Stoat or
   GameVox webhooks, ntfy or Windows, with a summary when the stream ends. [Offline Protection](Manual.md#offline-protection)
