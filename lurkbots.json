@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 45,
- "updated": "2026-11-29T17:02:38Z",
+ "version": 46,
+ "updated": "2026-11-29T17:58:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -141,6 +141,16 @@
    "reports": 1,
    "first": "2026-11-21",
    "last": "2026-11-21",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076702638",
+   "login": "itbny26",
+   "reports": 1,
+   "first": "2026-11-29",
+   "last": "2026-11-29",
    "reasons": [
     "known_day"
    ]
