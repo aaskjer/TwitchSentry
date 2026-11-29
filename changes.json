@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 43,
+ "version": 44,
  "since": 38,
  "changes": [
   {
@@ -46,6 +46,15 @@
    "category": "lurkbot",
    "id": "1076701183",
    "login": "jvstc00",
+   "reports": 1
+  },
+  {
+   "v": 44,
+   "at": "2026-11-29T15:16:38Z",
+   "op": "add",
+   "category": "spam",
+   "id": "1612526483",
+   "login": "confinedswitchboardzuwvyf",
    "reports": 1
   }
  ]
