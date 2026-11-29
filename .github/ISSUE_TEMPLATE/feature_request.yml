@@ -31,6 +31,7 @@ body:
         - "Voting"
         - "Chat Commands"
         - "Offline Protection"
+        - "User History"
         - "Deck Buttons and OBS Dock"
         - "Notifications"
         - "The settings window"

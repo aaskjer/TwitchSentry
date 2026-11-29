@@ -120,7 +120,7 @@ PROFILE_EXCLUDED = [
     "learnerIgnoreTerms", "selfPermitRewardId", "wfBlockedWords", "rfPauseQueueNames", "fgPauseQueueNames", "hrPauseQueueNames",
     "useBotAccount", "useChatBotBadge", "chatBotClientId", "chatBotClientSecret", "DarkMode", "guiLanguage", "chatLanguage", "chatMessagesWritten", "uiExpertMode", "dismissedHints",
     "settingsSchema", "activeProfile", "backupFolder", "backupSettings",
-    "backupLearned", "backupLanguages", "backupLogs", "backupCache",
+    "backupLearned", "backupHistory", "backupLanguages", "backupLogs", "backupCache",
     "dryRunEnabled", "dryRunMinutes", "easterEggs",
     "useToastNotifications", "toastNotifyUpdates", "toastNotifyDeckActions", "toastNotifyDeckProblems",
     "toastNotifySilentBots", "toastNotifyViewbotAlarm", "toastNotifyFeedPatterns", "toastNotifyStreamSummary", "autoArmFeedPatterns", "spamFeedEnabled",
@@ -1177,7 +1177,7 @@ def profiles_readme(folder, repo):
     lines = [
         "# Shared profiles", "",
         "Settings profiles streamers shared from TwitchSentry: how strict to be, one file per profile. Take one, "
-        "try it, keep it or go back - your own settings are one *Import* away again.", "",
+        "try it, keep it or go back: save your own settings under ☰ → *Profiles...* first and they are one click away again.", "",
         "**Use one:** open the file, press *Download raw file*, and drop it into `Settings/Profiles` in your "
         "TwitchSentry folder. It is then in ☰ → *Profiles...* in the settings window, which lists every setting it "
         "would change before you pick it.", "",

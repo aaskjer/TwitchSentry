@@ -29,6 +29,7 @@ not have**. Create these, or the area survives only as the `**Area:**` line in t
 - `voting` - Voting
 - `chat-commands` - Chat Commands
 - `offline-protection` - Offline Protection
+- `user-history` - User History
 - `deck` - Deck Buttons and OBS Dock
 - `notifications` - Notifications
 - `settings-window` - The settings window
