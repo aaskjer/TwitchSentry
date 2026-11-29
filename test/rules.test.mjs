@@ -265,7 +265,9 @@ test("the branch names the second witness only when there is one", () => {
   assert.deepEqual(JSON.parse(withIt["index.json"]).witness, { repo: "isds/lists", lists: EXTERNAL_LISTS });
   assert.match(withIt["README.md"], /## The second witness/);
   assert.match(withIt["README.md"], /\| `lurkbots` \| `viewer_bot_list\.txt` \|/);
-  assert.match(withIt["README.md"], /`whitelisted_bots\.txt`, `greylisted_bots\.txt`, `unban_list` is never confirmed/);
+  assert.match(withIt["README.md"], /`whitelisted_bots\.txt`, `greylisted_bots\.txt` or `unban_list` is never confirmed/);
+  assert.match(withIt["README.md"], /2 independent sources\*\* reported \(each a channel, or the second witness below\)\./);
+  assert.match(withIt["README.md"], /\| Spam Scoring: a decisive hit .* or a bot wave of new accounts/);
   assert.ok(withIt["README.md"].endsWith("\n") && !withIt["README.md"].endsWith("\n\n\n"));
 });
 

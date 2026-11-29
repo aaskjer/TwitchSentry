@@ -353,7 +353,9 @@ export function buildFiles({ version, now, published, events, changesSince, remo
 
 function witnessSection(external) {
   if (!external) return "";
-  const groups = category => Object.keys(EXTERNAL_LISTS).filter(f => EXTERNAL_LISTS[f] === category).map(f => `\`${f}\``).join(", ");
+  const files = category => Object.keys(EXTERNAL_LISTS).filter(f => EXTERNAL_LISTS[f] === category).map(f => `\`${f}\``);
+  const groups = category => files(category).join(", ");
+  const either = category => files(category).join(", ").replace(/, ([^,]*)$/, " or $1");
   return `
 ## The second witness
 
@@ -367,20 +369,20 @@ never put an account here by themselves: every account on this branch was found 
 | \`lurkbots\` | ${groups("lurkbot")} |
 | \`botwaves\` | ${groups("botwave")} |
 
-An account on ${groups("exempt")} is never confirmed that way, nor is one removed on request.
+An account on ${either("exempt")} is never confirmed that way, nor is one removed on request.
 `;
 }
 
 export function readme(repo, form, external = null) {
   const removal = `https://github.com/${repo}/issues/new?template=${form}`;
-  const sources = external ? "independent sources (channels, or a channel and the second witness below)" : "independent channels";
+  const sources = external ? "independent sources" : "independent channels";
   return `# TwitchSentry Bot List
 
 Twitch accounts that [TwitchSentry](https://github.com/${repo}) installations identified as bots, in three lists:
 
 | List | What put an account there |
 |---|---|
-| \`spam.json\` / \`spam.txt\` | Spam Filter: a decisive hit (known spam domain, spam keyword, conversation scam, ...) |
+| \`spam.json\` / \`spam.txt\` | Spam Scoring: a decisive hit (known spam domain, spam keyword, conversation scam, ...) or a bot wave of new accounts sharing one address or the same words |
 | \`lurkbots.json\` / \`lurkbots.txt\` | Silent Bot Protection: a bot-shaped name created on a known bot day, or with others the same day |
 | \`botwaves.json\` / \`botwaves.txt\` | Follow Wave Protection follow waves, Raid Protection spam swarms and Hate Raid Protection waves |
 
@@ -395,7 +397,7 @@ not counted for it again.
 
 ## Reading the lists
 
-- \`*.txt\`: one login per line, only accounts at least **${LIMITS.banFrom} ${sources}** reported.
+- \`*.txt\`: one login per line, only accounts at least **${LIMITS.banFrom} ${sources}** reported${external ? " (each a channel, or the second witness below)" : ""}.
   This is the list to import into a ban tool.
 - \`*.json\`: every listed account, with \`reports\` (${sources}), \`first\`/\`last\` report day
   and \`reasons\`. One report is enough to appear here; TwitchSentry only bans from \`banFrom\` reports.
