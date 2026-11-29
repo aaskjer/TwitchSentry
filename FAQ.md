@@ -6,7 +6,7 @@
 
 **Q: The settings window won't open or shows an error.**
 
-Since Streamer.bot 1.0.5, an import can leave broken .NET reference paths. Open every `NO TOUCHY!` sub-action, open `Execute Code`, click `Find Refs`, then `OK`.
+If Streamer.bot's log says *Unable to locate reference* for a TwitchSentry action, import the current release again: its references work wherever Streamer.bot is installed. An older import can be mended by hand: open every `NO TOUCHY!` group, open `Execute Code`, click `Find Refs`, then `OK`.
 
 If one of TwitchSentry's own files (`configs.json`, `messages.json`, `spam.json`) can't be read, the window names it before it opens and offers three ways on: restore it from a backup, fix it by hand, or start on the defaults (the damaged file is kept as `.bak`).
 
@@ -34,7 +34,7 @@ Make sure Streamer.bot does **not** run as administrator, and not from inside a 
 
 **Q: What is Expert Mode?**
 
-Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of Known Patterns, Suggestions and Check Link. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them differ from the default.
+Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of Known Patterns, Suggestions, Check Link, Hate Raid Protection and Silent Bot Protection. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them differ from the default.
 
 ---
 
@@ -52,7 +52,7 @@ The **?** in a card's corner opens the **Manual** page (under Help) at that card
 
 ## 🧭 Commands
 
-A moderator's command is never scanned as ordinary chat, because moderators are exempt from the filters; for a viewer's, see *Can a command be flagged as a violation?* under Message Filter. **Allow Chat Commands** and **Allow Whisper Commands** on General Settings decide where they are accepted. `!tsundo` in chat works even with **Allow Chat Commands** off: that switch is about editing the lists.
+A moderator's command is never scanned as ordinary chat, because moderators are exempt from the filters; for a viewer's, see *Can a command be flagged as a violation?* under Message Filter. **Allow Chat Commands** and **Allow Whisper Commands** on General Settings decide where the list commands (`!wladd` to `!bwlist`) are accepted. `!tsundo` in chat works even with **Allow Chat Commands** off.
 
 | Command | Who | What it does |
 |---|---|---|
@@ -64,16 +64,16 @@ A moderator's command is never scanned as ordinary chat, because moderators are 
 | `!checklink <url>` | Anyone | Scans a link with Check Link |
 | `!vote @user` | Anyone | Starts or joins a vote-kick |
 | `!endvote` | Moderators | Ends the running vote early |
-| `!wladd` / `!wlremove` / `!wllist` | Moderators | Whitelisted Domains |
+| `!wladd` / `!wlremove` / `!wllist` | Moderators | Whitelisted Domains on the Link Filter page |
 | `!amadd` / `!amremove` / `!amlist` | Moderators | AutoMod Whitelist |
 | `!euadd` / `!euremove` / `!eulist` | Moderators | Excluded Users |
 | `!egadd` / `!egremove` / `!eglist` | Moderators | Excluded Groups |
 | `!veuadd` / `!veuremove` / `!veulist` | Moderators | Vote-Excluded Users |
 | `!vegadd` / `!vegremove` / `!veglist` | Moderators | Vote-Excluded Groups |
-| `!kwadd` / `!kwremove` / `!kwlist` | Moderators | Spam Keywords |
-| `!tldadd` / `!tldremove` / `!tldlist` | Moderators | Spaced-URL TLDs |
+| `!kwadd` / `!kwremove` / `!kwlist` | Moderators | Keywords on Known Patterns |
+| `!tldadd` / `!tldremove` / `!tldlist` | Moderators | Domain endings on Known Patterns |
 | `!bwadd <word> [2h] [twitch] [delete\|timeout\|ban]` / `!bwremove` / `!bwlist` | Moderators | Blocked Words on the Word Filter page; `!bwlist` says only how many there are, unless whispered |
-| `!nuke <phrase> [seconds]` | Moderators | Removes every message with that phrase from the last stretch of chat, by default with a timeout for each sender |
+| `!nuke <phrase> [seconds back]` | Moderators | Removes every message with that phrase from the last minute of chat, or as far back as given, by default with a timeout for each sender |
 | `!hateraid [on\|off]` | Moderators | Starts or lifts a Hate Raid Protection lockdown; without on or off it toggles |
 | `!antiraid [on\|off]` | Moderators | Arms or disarms Raid Protection as an incoming raid does; without on or off it toggles |
 | `!followwave [on\|off]` | Moderators | Arms or disarms Follow Wave Protection as a follow wave does; without on or off it toggles |
@@ -90,7 +90,7 @@ The last 25 actions from the last 12 hours. If Twitch refuses the undo, the entr
 
 **Q: Can I switch things from a Stream Deck or a Streamer.bot Deck?**
 
-Yes. A key runs the **`[TS] - Deck`** action with an argument: `tsPanic` (the panic button: Under Attack and Raid Protection armed, and everything back as it was on the next press), `tsProfile` (switch profile), `tsModule` (module on/off), `tsExempt` (Followers/Subscribers/VIPs), `tsTestMode`, `tsRaid` (arm Raid Protection now) or `tsUndo`. One key can carry several. Every argument with the values it takes is on the **Deck Buttons** tab of the Manual page in the settings window; setup and examples: [Manual → Deck buttons](Manual.md#deck-buttons).
+Yes. A key runs the **`[TS] - Deck`** action with an argument: `tsPanic` (the panic button: Under Attack and Raid Protection armed, and everything back as it was on the next press), `tsProfile` (switch profile), `tsModule` (module on/off), `tsNotify` (a Notifications tab on/off), `tsExempt` (Followers/Subscribers/VIPs), `tsAllow` (an Always Allowed switch), `tsAutoMod` and `tsSilentBot` (what those modules do), `tsTestMode`, `tsRaid`, `tsFollowWave` and `tsHateRaid` (arm or lock down now), `tsUndo` and `tsForget`, and `tsPermit`, `tsPermitDeny`, `tsPermitRevoke` and `tsPermitForget` for permits. One key can carry several. Every argument with the values it takes is on the **Deck Buttons** tab of the Manual page in the settings window; setup and examples: [Manual → Deck buttons](Manual.md#deck-buttons).
 
 ---
 
@@ -102,7 +102,7 @@ Yes. Within a couple of seconds its notice strip says so and offers **Reload**. 
 
 **Q: Can a key show whether a module is on?**
 
-Yes, it shows the name and **On** or **Off** after every press, or words of your own with placeholders such as `{state:LIVE|OFF}`. `tsColor = auto` colours it too, and an *Action Switch* key always shows the side that is true. Details: [Manual → A key that shows what it switched](Manual.md#a-key-that-shows-what-it-switched).
+Yes: with `tsTitle = auto` it shows the name and **On** or **Off** after every press, or words of your own with placeholders such as `{state:LIVE|OFF}`. `tsColor = auto` colours it too, and an *Action Switch* key always shows the side that is true. Details: [Manual → A key that shows what it switched](Manual.md#a-key-that-shows-what-it-switched).
 
 ---
 
@@ -116,7 +116,7 @@ Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock
 
 **Q: What is the difference between a profile and a backup?**
 
-A backup (**Backup & Restore**, under Help) is everything: settings, chat replies, learned spam data, logs. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is. 261 of the 297 settings in `configs.json` travel in a profile; your Discord webhook, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
+A backup (**Backup & Restore**, under Help) holds your settings, chat replies, learned spam data and, if you tick them, language files, logs and cache. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is: 384 of the 584 settings in `configs.json` travel in a profile, while your webhooks, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
 
 ---
 
@@ -128,19 +128,19 @@ A backup (**Backup & Restore**, under Help) is everything: settings, chat replie
 
 **Q: What does *(modified)* in the title bar mean?**
 
-The settings the current profile names no longer match it. A **built-in profile** names 34 settings (four of the five sensitivity sliders, all but the Spam Learner's, the 23 dials behind them and seven switches), so only those count. A **saved profile** names all 363, so almost any change counts.
+The settings the current profile names no longer match it. A **built-in profile** names 34 settings (four of the five sensitivity sliders, all but the Spam Learner's, the 23 dials behind them and seven switches), so only those count. A **saved profile** names all 384, so almost any change counts.
 
 ---
 
 **Q: Can I keep my own profiles?**
 
-Yes: **Save Current Settings** in the Profiles dialog writes them to `TwitchSentry/Settings/Profiles` under a name you choose (the five built-in names are reserved). **✎** renames one, **↺** overwrites it with what you are running now, and a file dropped into that folder shows up in the list. Nothing in the window deletes a profile file. Each profile shows *would change N settings* with every change listed before you pick it.
+Yes: **Save Current Settings** in the Profiles dialog writes them to `TwitchSentry/Settings/Profiles` under a name you choose (the five built-in names are reserved). **✎** renames one, file and all, **↺** overwrites it with what you are running now, and a file dropped into that folder shows up in the list. Nothing in the window deletes a profile file. Each profile shows *would change N settings* with every change listed before you pick it.
 
 ---
 
 **Q: I imported someone's profile and my whitelist didn't change. Broken?**
 
-No. A profile carries how strict to be, never who is exempt. Your whitelist, excluded and trusted users, AutoMod allow list and Follow Wave Protection block list stay yours.
+No. A profile carries how strict to be, never who is exempt. Your whitelist, excluded and trusted users, Trusted Raiders, AutoMod allow list, Word Filter list and the Spam Learner's ignored terms stay yours.
 
 ---
 
@@ -156,7 +156,7 @@ Yes. No webhook URL or API key is ever written into one, and the same filter run
 
 *How* someone chats: account age, caps, repeated characters and words, emote spam, flooding or repeated messages, symbol spam, long messages, mass mentions, ASCII art, Zalgo text and code injection. Each check has its own switch; untick all of them to switch the filter off. A list of words you do not want in chat is the [Word Filter](Manual.md#word-filter)'s job.
 
-People shout and spam emotes when something good happens, so someone who has chatted here before needs two signals on the same message; a newcomer to the channel can be acted on for one. A young account only makes the other signals weigh more, and regulars need more against them than strangers. **Require Two Signals** and **Act On Account Age Alone** under Expert Tuning change that balance; with the latter on, a young account can be acted on by itself from the *Strict* step of the slider up.
+People shout and spam emotes when something good happens, so someone with at least *Known After* (15) messages here needs two signals on the same message; anyone with fewer can be acted on for one. A young account only makes the other signals weigh more, and regulars need more against them than strangers. **Require Two Signals** and **Act On Account Age Alone** under Expert Tuning change that balance; with the latter on, a young account can be acted on by itself from the *Strict* step of the slider up.
 
 ---
 
@@ -180,7 +180,7 @@ A moderator's or the broadcaster's never: they are exempt from every filter. A v
 
 **Q: What are chat modes?**
 
-A chat-wide safety net on the Message Filter's **Chat Modes** tab: when the Message Filter acts on enough *different* viewers in a short time, a Twitch chat mode (slow, follower-only, emote-only or sub-only) is switched on and lifted again once things calm down. The mode depends on the kind of wave, and the **What Happens** table shows the order for the boxes you have ticked. Emote-only and sub-only are opt-in.
+A chat-wide safety net on the Message Filter's **Chat Modes** tab: when the Message Filter acts on enough *different* viewers in a short time, a Twitch chat mode (slow, follower-only, emote-only or sub-only) is switched on and lifted again once things calm down. The mode depends on the kind of wave, and the **What Happens** table shows the order for the boxes you have ticked. It is off by default (**Switch Chat Modes On Automatically**), and emote-only and sub-only are opt-in.
 
 ---
 
@@ -188,13 +188,13 @@ A chat-wide safety net on the Message Filter's **Chat Modes** tab: when the Mess
 
 **Q: What does it catch?**
 
-Keywords, custom patterns, disguised links (`twitch. tv`), lookalike characters, @mentions of accounts that don't exist, and voucher codes. None of them is a verdict alone: a message has to look like an **advert**, with at least two parts out of somewhere to go (Destination), something for sale (Offer), a way to redeem it (Instrument), a bot's random `@handle` (Tag) and wording seen in spam before (Signature). The sensitivity slider shifts that balance; **Require Two Parts** is a separate decision and keeps its own switch.
+Keywords, custom patterns, disguised links (`twitch. tv`), lookalike characters, @mentions of accounts that don't exist, and voucher codes. None of them is a verdict alone: a message has to look like an **advert**, with at least two parts out of somewhere to go (Destination), something for sale (Offer), a way to redeem it (Instrument), a bot's random `@handle` (Tag) and wording seen in spam before (Signature). The sensitivity slider shifts that balance; **Require Two Parts** is a separate decision and keeps its own switch. On top of that, a **bot wave** (several brand-new chatters naming the same address) and a **text wave** (accounts that are not regulars posting the same words) are acted on as a whole.
 
 ---
 
 **Q: Can spam hide behind fancy fonts?**
 
-No. Before any list is read, letters from other alphabets that only look Latin are read back as the letters they show: Cherokee (`ᏙᏆᎬᎳᎬᎡᏚ`), Lisu, Greek, Cyrillic, Canadian syllabics, small capitals, boxed and circled letters (`🅰`, `ⓐ`), letters with strokes or stacked accents, and invisible padding. That holds for the Spam Filter, the Spam Learner and Raid Protection. Disguised letters that reveal wording from your lists count as deliberate evasion; harmless words in such a font stay harmless. A Telegram bot named next to "tg" or "telegram" in a message selling viewers or followers counts as a hand-off, like "add me on Discord".
+No. Before any list is read, letters from other alphabets that only look Latin are read back as the letters they show: Cherokee (`ᏙᏆᎬᎳᎬᎡᏚ`), Lisu, Greek, Cyrillic, Canadian syllabics, small capitals, boxed and circled letters (`🅰`, `ⓐ`), letters with strokes or stacked accents, and invisible padding. That holds for Spam Scoring, the Spam Learner, Raid Protection, Hate Raid Protection and the Word Filter's *Catch Disguised Words*. Disguised letters that reveal wording from your lists count as deliberate evasion; harmless words in such a font stay harmless. A Telegram bot named next to "tg" or "telegram" in a message selling viewers or followers counts as a hand-off, like "add me on Discord".
 
 ---
 
@@ -250,7 +250,7 @@ Cleanup of rules and suggestions that no longer turn up in recent violations. Wi
 
 **Q: Where can I see what was removed?**
 
-Under Results: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message the Spam Filter and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log page has a day list at the top, and the two message logs have search and a per-account filter. The **User History** is the view per person rather than per day: every ban, timeout, deleted message and warning a viewer ever got, from TwitchSentry and from your moderators.
+Under Results: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message Spam Scoring and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log page has a day list at the top, and the two message logs have search and a per-account filter. The **User History** is the view per person rather than per day: every ban, timeout, deleted message and warning a viewer ever got, from TwitchSentry and from your moderators.
 
 ---
 
@@ -381,7 +381,7 @@ Yes, each with its own countdown. A running permit is never extended: end it wit
 
 **Q: Can viewers grant themselves one?**
 
-Yes, with **Allow Self-Permit** and a Channel Points reward: put its ID in **Self-Permit Reward ID**. Turn the reward's **Skip Reward Requests Queue** OFF, or TwitchSentry can't refund points when a redemption can't become a permit.
+Yes, with **Allow Self-Permit** and a Channel Points reward: put its ID in **Self-Permit Reward ID**. Turn the reward's **Skip Reward Requests Queue** OFF, or TwitchSentry can't refund points when a redemption can't become a permit. With **When A Self-Permit Is Redeemed** set to *Wait For A Deck Button*, a redemption waits for you on the OBS dock or a `tsPermit` key.
 
 ---
 
@@ -401,7 +401,7 @@ Yes, with **Accept !permitme** on the Permit page: `!permitme` puts the request 
 
 **Q: Can viewers be protected from votes?**
 
-Yes: subscribers and VIPs globally, plus users and Streamer.bot groups on the exclusion lists. Everyone above VIP can never be voted against.
+Yes: subscribers and VIPs with the switches on the Voting page, plus users and Streamer.bot groups on its exclusion lists. Everyone above VIP can never be voted against.
 
 ---
 
@@ -409,7 +409,7 @@ Yes: subscribers and VIPs globally, plus users and Streamer.bot groups on the ex
 
 **Q: What can it post?**
 
-Each kind of event has its own switch: deletions, timeouts and bans; Word Filter catches, nukes and changes from the Twitch sync; warnings and escalations; raid arming and raid actions; AutoMod denials, allows, restrictions, blocks and unban requests; malicious and suspicious scans; permits granted, expired and revoked; Spam Learner auto-applies; new spam feed patterns; follow waves and blocked followers; Silent Bots found and viewer spikes; hate raid lockdowns and listed accounts; accounts banned from the Shared Bot List; Offline Protection's chat modes; the summary at stream end; Shield Mode; settings changed by chat command; and undos, from `!tsundo` or a deck button.
+Alerts go to Discord (through webhooks or a bot of your own), Stoat, GameVox, ntfy and Windows notifications, each on its own tab of the Notifications page with the same switches. Each kind of event has its own switch: deletions, timeouts and bans; Word Filter catches, nukes and changes from the Twitch sync; warnings and escalations; raid arming and raid actions; AutoMod denials, allows, restrictions, blocks and unban requests; malicious and suspicious scans; permits granted, expired and revoked; Spam Learner auto-applies; new spam feed patterns; follow waves and blocked followers; Silent Bots found and viewer spikes; hate raid lockdowns and listed accounts; accounts banned from the Shared Bot List; Offline Protection's chat modes; the summary at stream end; Shield Mode; settings changed by chat command; and undos, from `!tsundo` or a deck button.
 
 ---
 
@@ -467,13 +467,13 @@ No setting lives there: it reports, and a click on a module's chip or a line ope
 
 **Q: What does it say about my setup?**
 
-Versions (TwitchSentry, Streamer.bot, language file), profile, whether betas are announced, language and theme, expert and test mode, which modules are on, the sensitivity steps, whether the API keys and webhook are **set or not set**, and your Windows version and screen size. Never your channel name, keys, webhook URL or file paths. It is shown in full before anything opens.
+Versions (TwitchSentry, Streamer.bot, language file), profile, whether betas are announced, language and theme, expert and test mode, which modules are on, the sensitivity steps, whether the API keys, the webhook and the Chat Bot badge's application are **set or not set**, and your Windows version, 32- or 64-bit, and screen size. Never your channel name, keys, webhook URL or file paths. It is shown in full before anything opens.
 
 ---
 
 **Q: What helps most in a ticket?**
 
-A line from the **Status Log** page. It usually names the problem.
+A line from the **Status Log** page.
 
 ---
 
@@ -481,13 +481,13 @@ A line from the **Status Log** page. It usually names the problem.
 
 **Q: Can I use TwitchSentry in my language?**
 
-English, German, Spanish, French and Brazilian Portuguese ship, and Dutch comes from the community. ☰ → **Change Language**, pick one, **Use This Language**. Missing translations fall back to English.
+English, German, Spanish, French and Brazilian Portuguese ship, and Dutch comes from the community. ☰ → **Change Language**, pick one, **Download** it if it isn't on this PC yet, then **Use This Language**. Missing translations fall back to English.
 
 ---
 
 **Q: Can the bot write in my language in chat?**
 
-Yes. ☰ → **Change Language** → *Chat Messages*, pick one, **Use This Language**: English, German, Spanish, French and Brazilian Portuguese ship, chosen apart from the window's language. Messages you changed yourself keep your wording; if there are any, TwitchSentry lists them and replaces only the ones you tick. Each message can still be changed on its module's **Messages** tab.
+Yes. ☰ → **Change Language** → *Chat Messages*, pick one, **Download** it if needed, then **Use This Language**: English, German, Spanish, French and Brazilian Portuguese ship, chosen apart from the window's language. Messages you changed yourself keep your wording; if there are any, TwitchSentry lists them and replaces only the ones you tick. Each message can still be changed on its module's **Messages** tab.
 
 ---
 
@@ -499,7 +499,7 @@ Yes, for viewers who set theirs on [pronouns.alejo.io](https://pronouns.alejo.io
 
 **Q: Can I fix or write a translation?**
 
-Yes. One text that reads badly: ☰ → **Report...** → *A translation*, pick the text and write the better wording. A whole language: ☰ → **Share With Others...** → *A complete translation file*. Both work for chat messages too (*A chat message*, *Chat messages*). The files live in `TwitchSentry/Settings/Language/`, the chat languages in its `Chat` folder (📁 on each tab of the Change Language dialog); each key is the exact English text, each value its translation, and placeholders like `{user}` stay as they are. Shipped languages are refreshed from GitHub, so a file of your own belongs under an unused code.
+Yes. One text that reads badly: ☰ → **Report...** → *A translation*, pick the text and write the better wording. A whole language: ☰ → **Share With Others...** → *A complete translation file*. Both work for chat messages too (*A chat message*, *Chat messages*). The files live in `TwitchSentry/Settings/Language/`, the chat languages in its `Chat` folder (📁 on each tab of the Change Language dialog); each key is the exact English text, each value its translation, and placeholders like `{user}` stay as they are. Languages on this PC are kept current from GitHub every ten minutes, so a file of your own belongs under an unused code.
 
 ---
 
@@ -507,7 +507,7 @@ Yes. One text that reads badly: ☰ → **Report...** → *A translation*, pick 
 
 **Q: How do I know a new version is out?**
 
-The settings window checks GitHub whenever it opens and shows a notice at the top, stable releases and betas alike. A beta notice has a button to ignore future betas, and ☰ → **Options...** → *Notices* brings them back.
+TwitchSentry checks GitHub when Streamer.bot starts and whenever the settings window opens, for stable releases and betas alike. The window shows a notice at the top, and with Notifications → Windows: 'On New Releases' on (the default) a Windows notification names the release once. A beta notice has **Ignore Betas**, and ☰ → **Options...** → *Notices* brings them back.
 
 ---
 
@@ -515,7 +515,7 @@ The settings window checks GitHub whenever it opens and shows a notice at the to
 
 **Q: What should I back up?**
 
-`configs.json` and `messages.json` (every setting and chat message) and `spam.json` (what the Spam Learner built up) can't be recreated; those are ticked by default, and so are the language files. Caches download themselves again.
+`configs.json` and `messages.json` (every setting and chat message) and `spam.json` (what the Spam Learner built up) can't be recreated; those are ticked by default, and so are the language files. Caches download themselves again. The User History (`Settings/user-history.jsonl`) is not part of a backup, so copy it by hand if you want to keep it.
 
 ---
 

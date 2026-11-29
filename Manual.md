@@ -4,43 +4,43 @@ Every page of the settings window, what each module decides, and why. If you are
 
 **[Overview](https://github.com/aaskjer/TwitchSentry/tree/main)** · **[FAQ](FAQ.md)** · **[Changelog](https://github.com/aaskjer/TwitchSentry/releases)** · **[Report a problem](https://github.com/aaskjer/TwitchSentry/issues)**
 
-Everything is configured from one window. There is no config file you are expected to edit by hand (well, you can if you want) and nothing to sign up for beyond the two link-scanning services, which are optional and free.
+Everything is configured from one window. There is no config file you are expected to edit by hand, and nothing you have to sign up for: the two link-scanning services, the Twitch application behind the Chat Bot badge and a Discord bot of your own are all optional and free.
 
 ---
 
 # Import
 
-<p align="center"><img alt="The Streamer.bot toolbar, with the Import button highlighted" src="https://github.com/user-attachments/assets/7db12d06-c0ee-42a2-a35a-996566f20b3c" /></p>
+<p align="center"><img alt="The Streamer.bot toolbar, the pointer on Import" src="Utilities/screenshots/sb-import-button.png" /></p>
 
-<p align="center"><img alt="The import dialog, with the TwitchSentry.sb file dragged into it" src="https://github.com/user-attachments/assets/b91f4bf4-2aa3-4730-8991-85c3eddd14b9" /></p>
+<p align="center"><img alt="The Import window with TwitchSentry's actions listed" src="Utilities/screenshots/sb-import.png" /></p>
 
 Open your copy of Streamer.bot, click **Import**, and drag the `TwitchSentry-stable.sb` file (`TwitchSentry-pre-release.sb` for a beta) into the window that opens, like in the screenshot above. Answer **Yes / OK** to the prompts that follow to finish the import.
 
-<p align="center"><img alt="The Commands tab in Streamer.bot with every TwitchSentry command ticked" src="https://github.com/user-attachments/assets/c3ba2442-a260-4f72-9dcc-22da02b30792" /></p>
+<p align="center"><img alt="The Commands page after the import, the menu of the TwitchSentry group open on Enable All" src="Utilities/screenshots/sb-commands.png" /></p>
 
-Then enable all the commands under **Commands**, as in the picture.
+Streamer.bot imports every command switched off. Under **Commands**, right-click the *TwitchSentry* group and choose **Enable All**.
 
 ---
 
 # First run
 
-<p align="center"><img alt="Right-clicking the Test sub-action of the TS - Settings action and choosing Test Trigger" src="https://github.com/user-attachments/assets/f1ef63e3-c5da-4e9e-a94f-e79a32a70ec2" /></p>
+<p align="center"><img alt="The Actions page, [TS] - .Settings GUI selected and the menu of its Test trigger open on Test Trigger" src="Utilities/screenshots/sb-test-trigger.png" /></p>
 
 Go to the `[TS] - .Settings GUI` action, right-click **Test** and choose **Test Trigger**. That opens the settings window. *(The first start takes a moment — it fetches the language files.)*
 
-The defaults are meant to be a working configuration, not a starting point you have to tune. If you change nothing at all, TwitchSentry filters links and spam, watches how people chat, learns from what it removes, hands out permits and bans the accounts on the [Shared Bot List](#shared-bot-list); Raid Protection, Hate Raid Protection, Follow Wave Protection, Silent Bot Protection, AutoMod, Twitch Warn, Check Link, Voting and the Discord, Stoat and GameVox notifications stay off until you switch them on.
+The defaults are meant to be a working configuration, not a starting point you have to tune. If you change nothing at all, TwitchSentry filters links, spam and your blocked words, watches how people chat, learns from what it removes, hands out permits, bans the accounts on the [Shared Bot List](#shared-bot-list), raises the [Viewbot Alarm](#viewbot-alarm), keeps a [User History](#user-history) and shows Windows notifications; Raid Protection, Hate Raid Protection, Follow Wave Protection, Silent Bot Protection, Offline Protection, AutoMod, Twitch Warn, Check Link, Voting and the Discord, Stoat, GameVox and ntfy notifications stay off until you switch them on.
 
 ---
 
 # The settings window
 
-| Dark Mode | White Mode |
+| Dark Mode | Light Mode |
 |:---:|:---:|
-| ![Dark mode](Utilities/screenshots/home.png) | ![White mode](Utilities/screenshots/home-light.png) |
+| ![Dark mode](Utilities/screenshots/home.png) | ![Light mode](Utilities/screenshots/home-light.png) |
 
 Pages are grouped down the left: **Setup**, **Chat**, **Spam Filter**, **Bots & Raids**, **Moderation**, **Results** and **Help**. Click a group heading to collapse it.
 
-A module's page has **tabs** under its title: its settings first, then **Messages**, everything that module says in chat. The Message Filter and Raid Protection also have a **Chat Modes** tab. The switch that turns a module on or off sits in the title bar, so it is there on every tab.
+A module's page has **tabs** under its title: its settings first, then **Messages**, everything that module says in chat. The Message Filter and Raid Protection also have a **Chat Modes** tab, Hate Raid Protection a **Lockdown** and a **Known Hate Accounts** tab, Silent Bot Protection a **Viewbot Alarm** tab. The switch that turns a module on or off sits in the title bar, so it is there on every tab.
 
 The window opens on **Home**, under a banner with the version you are running:
 
@@ -53,21 +53,21 @@ The window opens on **Home**, under a banner with the version you are running:
 Nothing on Home is a setting of its own: every line lives on the page that owns it.
 
 **A few things worth knowing before you start:**
-- **The search box** at the top left filters the page list by page name, setting label, or the internal setting key, and opens the tab that holds what it found. It also finds the Manual's terms, chat commands and deck arguments. `Ctrl+F` focuses it, `Esc` clears it. If you know roughly what a setting is called, this is faster than hunting for the page.
+- **The search box** at the top left filters the page list by page name, setting label, or the internal setting key, and opens the tab that holds what it found. It also finds the Manual's terms, chat commands and deck arguments. `Ctrl+F` focuses it, `Esc` clears it.
 - **The ☰ menu**, in front of the search box, holds the things you reach for occasionally: profiles, the [Options](#options) window, expert mode, test mode, the language files, the light/dark theme, sharing with other streamers, opening a ticket, and both reset buttons.
-  - **Opening a ticket** fills in GitHub's new-issue page and opens it in your browser — nothing is sent from the window, and you submit it yourself under your own account. The first dropdown decides whether it is labelled `bug` or `enhancement`; the second says which part of TwitchSentry it is about, and becomes a second label so tickets about the same thing sit together. *Not sure* is one of the choices and a perfectly good answer. A block describing your setup always rides along, shown in full before it goes: TwitchSentry's version, settings schema, whether betas are announced and which profile you are on; the Streamer.bot version; your window language and which version of that language file, the theme, and whether expert and test mode are on; which modules are on and which are off; the shared action and the four sensitivity steps; whether the VirusTotal key, the IPQS key and the Discord webhook are **set or not set**; whether the two cache files are there; and your Windows build, CLR version and desktop size. No channel name, no API keys, no webhook URL and no file paths.
+  - **Report...** fills in GitHub's new-issue page and opens it in your browser — nothing is sent from the window, and you submit it yourself under your own account. The first dropdown says which part of TwitchSentry it is about and becomes a label, so tickets about the same thing sit together; *Not sure* is one of the choices. The second decides whether it is labelled `bug` or `enhancement`. A block describing your setup always rides along, shown in full before it goes: TwitchSentry's version, settings schema, whether betas are announced and which profile you are on; the Streamer.bot version; your window language and which version of that language file, the theme, and whether expert and test mode are on; which modules are on and which are off; the shared action and the four sensitivity steps; whether the VirusTotal key, the IPQS key and the Discord webhook are **set or not set**, and whether the Chat Bot badge is on and its application filled in; whether the two cache files are there; and your Windows build, 32- or 64-bit, CLR version and desktop size. No channel name, no API keys, no webhook URL and no file paths.
 - **The notice strip** across the top carries anything the window needs to tell you — an available update, a translation that is behind, a setting that will not do what it looks like it does. Notices stack, and the **✕** on one hides it for good. An update notice for a beta also carries **Ignore Betas**, which does the same for every beta to come: only stable releases are announced after it. ☰ → *Options...* → *Notices* lists every hidden notice and brings each one back on its own, or all of them at once.
 - **The ? in a card's corner** opens the [Manual page](#manual) at that card's section, for the cards whose options need more than their tooltips. A **?** in a page's title bar, or beside the first sentence of a later tab, opens what the Manual says about the page or that tab as a whole.
-- **Nothing is saved until you press Save.** The bottom left says whether you have unsaved changes.
+- **Nothing on a page is saved until you press Save.** The bottom left says whether you have unsaved changes. Picking a profile, starting test mode and the Options window's own **Save** write at once.
 
-<img width="917" height="127" alt="grafik" src="https://github.com/user-attachments/assets/97fecd24-a799-4321-b976-8b043f2c78d1" />
+<img width="940" alt="The notice strip with two notices: expert mode is on, and test mode is running" src="Utilities/screenshots/notice-strip.png" />
 
 ### Profiles
 
-In the **☰ menu**, at the top. One decision instead of forty: how hard the message filter, the raid
-and follow filters and spam scoring all push, set together. Picking one writes those settings and
-reopens the settings window showing them, so nothing changes behind your back and you can tune
-anything afterwards.
+In the **☰ menu**, at the top. One decision instead of thirty-four: how hard the message filter, the raid
+and follow filters and spam scoring all push, set together. Picking one asks first, then writes those
+settings and reopens the settings window showing them, so nothing changes behind your back and you can
+tune anything afterwards. Changes in the window you had not saved are discarded.
 
 **Five built-in profiles ship with TwitchSentry**, and those five names are reserved.
 
@@ -86,7 +86,7 @@ undoes everything **Under Attack** turned on instead of leaving the heavy switch
 what you are running to `TwitchSentry/Settings/Profiles`, where it joins the list under that name.
 Anything else dropped into that folder shows up too, so a profile a friend sent you only has to be
 copied there. Each one shows how many settings it carries and when it was written, and the **✎**
-beside one **renames** it, and the **↺** beside that writes what you are running now into it, keeping its name and its file. Nothing in this window deletes or moves a profile file — the folder is the list, and what is in it is yours to arrange.
+beside one **renames** it, file and all, and the **↺** beside that writes what you are running now into it, keeping its name and its file. Nothing in this window deletes a profile file — the folder is the list, and what is in it is yours to arrange.
 
 **The title bar says which one you are on.** *TwitchSentry – Settings · Strict*, or *· Strict (modified)*
 once the settings that profile names no longer say what it said.
@@ -95,25 +95,29 @@ once the settings that profile names no longer say what it said.
 very different amounts.** A built-in profile claims exactly 34 settings: four of the five sensitivity sliders (all but the Spam Learner's), all 23 dials
 behind them, and seven switches (*Require Two Signals* on the message and raid sides, *Require Two
 Parts*, *First Message Only*, *As Soon As A Raid Arrives*, and Shield Mode on a raid and on a follow
-wave). It has no opinion about the other 329, so changing an action, a timeout duration, a
+wave). It has no opinion about the other 350, so changing an action, a timeout duration, a
 message, a Discord switch or a whole module on or off leaves you *exactly* on Strict, with no
-marker. Otherwise the marker would be on all the time and tell you nothing.
+marker.
 
-A saved profile claims all 363, so almost any change marks it modified. If you want the tight
+A saved profile claims all 384, so almost any change marks it modified. If you want the tight
 reading, save your settings as a profile: that is what makes every one of them something to drift
 from.
 
-**Before you click one, it tells you what it would do.** Under every profile in the list is a *would change N settings* line; open it and each one is there, with what it says now and what the profile would put in its place. A profile that matches says *nothing would change* instead. This matters because picking a profile writes `configs.json` and reopens the settings window — finding out by trying is the expensive way round.
+**Before you click one, it tells you what it would do.** Under every profile in the list is a *would change N settings* line; open it and each one is there, with what it says now and what the profile would put in its place. A profile that would change nothing has no such line, and the one you are on is marked *✔ Active*.
 
 **The list is the folder, live.** It is re-read every time the window comes back to the front, so a file you drop in, rename or delete in Explorer shows up without closing and reopening the dialog — and the folder button in the corner is one click away. A search box appears above the list once there are six or more.
 
 **What a profile holds.** Every threshold, every switch, every action and every duration — the whole
-of how strict this channel is, which is 363 of the 548 settings in `configs.json`.
+of how strict this channel is, which is 384 of the 584 settings in `configs.json`.
 
-**What it deliberately does not:** your Discord webhook, everything on the Stoat, GameVox, ntfy and Windows tabs of Notifications, and your VirusTotal and IPQS keys; the people
-and addresses this channel knows, meaning your whitelist, your excluded and trusted users, the AutoMod
-allow list and the Follow Wave Protection block list; and what belongs to this install rather than to a
-policy — bot account, language, theme, backup folder, and whether test mode is running.
+**What it deliberately does not:** your Discord webhook and the *Discord Bot* card, everything on the Stoat,
+GameVox, ntfy and Windows tabs of Notifications, your VirusTotal and IPQS keys and the Chat Bot badge's
+application; the people, words and addresses this channel knows, meaning your whitelist, your excluded and
+trusted users and groups, Trusted Raiders, Voting's excluded viewers, the AutoMod allow list, the Word
+Filter's blocked words, Hate Raid Protection's terms and the Spam Learner's ignored terms; and what belongs
+to this install rather than to a policy — bot account, language, theme, backups, the spam feed, User
+History, and test mode with its duration. Chat messages and the Known Patterns lists are not in
+`configs.json`, so no profile carries them.
 
 **Import Profile...** reads a file from anywhere, copies it into the Profiles folder so you can come
 back to it, and then applies it the way picking a built-in profile does: what the file names is written,
@@ -142,7 +146,7 @@ to put on a key under *Switch From A Deck*.
 
 ### Test mode
 
-Switched on from the ☰ menu, from Home or under ☰ → *Options...* → *Test Mode*. While it runs, nothing is deleted, timed out or banned — every module posts what it *would* have done instead, so you can point a real chat at your settings without anybody being punished for helping you test them. Not even the chat modes come on. It ends on its own after the *Test Duration* set under ☰ → *Options...*, five minutes by default, and the notice strip counts it down — so a chat can never be left unguarded because somebody forgot to switch it back.
+Switched on from the ☰ menu, from Home or under ☰ → *Options...* → *Test Mode*. While it runs, nothing is deleted, timed out or banned — every module posts what it *would* have done instead, so you can point a real chat at your settings without anybody being punished for helping you test them. Not even the chat modes come on. It ends on its own after the *Test Duration* set under ☰ → *Options...*, five minutes by default, and the notice strip counts it down.
 
 ### Easy & Expert mode
 
@@ -165,11 +169,11 @@ Switched on from the ☰ menu, from Home or under ☰ → *Options...* → *Test
 
 <img width="926" alt="General Settings" src="Utilities/screenshots/general-settings.png" />
 
-Behaviour shared by every module: whether to speak through your bot account, whether to reply in chat, and whether a message may refer to a viewer by [their pronouns](#speaking-of-a-viewer-by-their-pronouns).
+Behaviour shared by every module: whether to speak through your bot account, whether to reply in chat and whether as /me (*Send As Action*), whether a message may refer to a viewer by [their pronouns](#speaking-of-a-viewer-by-their-pronouns), whether the viewers of other channels in a Shared Chat session are left alone (*Ignore Shared Chat*, on), and whether moderators may use the [list commands](#chat-commands) in chat (*Allow Chat Commands*, on) or by whisper (*Allow Whisper Commands*, off).
 
 **Default Action** is what the Message Filter, the Link Filter and Spam Scoring do with a message that breaks a rule: delete it, time the viewer out for *Timeout Duration*, or ban them. It is one choice for all three; Raid Protection has its own, on its Detection tab.
 
-Then the **exemptions** — followers, subscribers, VIPs, named viewers and Streamer.bot groups — which apply to the six modules that take action on a message (followers are read from Twitch when Streamer.bot starts and kept in `Cache/followers.txt`; a new follow counts the moment it arrives unless Follow Wave Protection takes the account for a bot, and an unfollow drops out at the next start), and **test mode**'s duration and wording. The whitelist and **Always Allowed** are on the [Link Filter](#link-filter) page.
+Then the **exemptions** — followers, subscribers, VIPs, named viewers and Streamer.bot groups — which every module that acts on a viewer honours; Voting has exemptions of its own, and Hate Raid Protection does not spare followers. Followers are read from Twitch when Streamer.bot starts and kept in `Cache/followers.txt`; a new follow counts the moment it arrives unless Follow Wave Protection takes the account for a bot, and an unfollow drops out at the next start. **Trusted Users** are not exempt, but the filters always treat them as regulars. Test mode's duration and wording are under ☰ → *Options...* → *Test Mode*, the whitelist and **Always Allowed** on the [Link Filter](#link-filter) page.
 
 ### User lists as Streamer.bot groups
 
@@ -189,7 +193,7 @@ Four user lists are also kept as groups in Streamer.bot (Settings > Groups), whe
 
 ### Chat Bot badge (optional)
 
-Twitch gives its **Chat Bot** badge to messages a bot account posts through a Twitch application, never to the broadcaster's own account and never to a message posted the usual way. With an application of your own, every chat message a module writes goes out that way: the same bot account, the same words, with the badge beside the name. They all go through one action, **Chat**. If Twitch refuses, the message still goes out as before, only without the badge, and the Status Log says why; a setup Twitch keeps refusing is left alone for ten minutes, or until you save the settings, so it never slows the chat down. *Send As Action* does not come along: Twitch's API takes plain text, so a message with the badge is never in italics.
+Twitch gives its **Chat Bot** badge to messages a bot account posts through a Twitch application, never to the broadcaster's own account and never to a message posted the usual way. With an application of your own, every chat message a module writes goes out that way: the same bot account, the same words, with the badge beside the name. They all go through one action, **[TS] - Chat**. If Twitch refuses, the message still goes out as before, only without the badge, and the Status Log says why; a setup Twitch keeps refusing is left alone for ten minutes, or until you save the settings, so it never slows the chat down. *Send As Action* does not come along: Twitch's API takes plain text, so a message with the badge is never in italics.
 
 You need a second Twitch account as your bot, signed in to Streamer.bot as its bot account, and that account has to be a moderator in your channel (`/mod <bot name>`).
 
@@ -224,10 +228,10 @@ Every webhook and topic field takes more than one URL, one per line, and each of
 
 ### Discord
 
-One switch per thing that can happen, not per module: what you are deciding is how much you want to
-hear, and a permit being granted happens hundreds of times more often than one being revoked.
-They are grouped by where the alert comes from; the Word Filter has its own group,
-so its removals do not ride on the Chat Moderation switches.
+One switch per thing that can happen, not per module, grouped by where the alert comes from.
+*Chat Moderation* covers the Message Filter, the Link Filter, Spam Scoring and Voting; every other module
+has a group of its own, the Word Filter included, so its removals do not ride on the Chat Moderation
+switches.
 
 **On Stream End** (under *Stream Summary Notify*) sends one summary as the stream ends, whether or not
 [Offline Protection](#offline-protection) is on: how long the stream ran, how many messages were
@@ -243,17 +247,17 @@ way the window does (*Spam Scoring — Action Taken*). The evidence is a bullete
 12d old, under the 30d minimum*, *78% capital letters* — rather than a comma-run of tokens. The
 tokens stay in the action log and the Streamer.bot log, where they are the more useful form.
 
-Alerts are queued and sent on a background thread, so moderation never waits on Discord. A single
-alert goes out immediately; a burst arrives as one message carrying up to ten of them, from whichever
-modules raised them.
+A single alert goes out immediately; a burst arrives as one message carrying up to ten of them, from
+whichever modules raised them.
 
 <img width="926" alt="Notifications → Discord" src="Utilities/screenshots/notifications.png" />
 
-Off by default: Discord, and under it one switch per kind of alert. The alerts go out through webhooks, through a bot of your own, or both: the *Discord Webhook* card has **Post Through Webhooks**, the *Discord Bot* card **Use The Bot**, so either way can be switched off without emptying its fields. A pasted webhook is covered with dots straight away, so the window is safe to show on stream; the eye beside it uncovers it.
+Discord is off by default. Of the alert switches under it, all start on except *On Held Messages Allowed*, *On Twitch Sync Changes*, *On Permit Granted*, *On Permit Expired*, *On Config Changes* and *On Undo*. The alerts go out through webhooks, through a bot of your own, or both: the *Discord Webhook* card has **Post Through Webhooks**, the *Discord Bot* card **Use The Bot**, so either way can be switched off without emptying its fields. A pasted webhook is covered with dots straight away, so the window is safe to show on stream; the eye beside it uncovers it.
 
-Example:
-<img width="403" height="344" alt="grafik" src="https://github.com/user-attachments/assets/7ecf5eda-d6f6-4325-abfd-dc9e5bbf27ce" />
-<img width="404" height="287" alt="grafik" src="https://github.com/user-attachments/assets/bf33fd04-f4af-4502-b836-24e67152a8be" />
+Two alerts as Discord shows them:
+
+<img width="403" height="344" alt="A Link Filter alert in Discord: user, action, links, why and the message" src="https://github.com/user-attachments/assets/7ecf5eda-d6f6-4325-abfd-dc9e5bbf27ce" />
+<img width="404" height="287" alt="A Message Filter alert in Discord: user, action, score, why and the message" src="https://github.com/user-attachments/assets/bf33fd04-f4af-4502-b836-24e67152a8be" />
 
 **Into a forum:** a webhook into a forum channel works too. Discord takes a post there only into a thread, so
 TwitchSentry starts one for each module with its first alert, named as the module's page in the window
@@ -265,7 +269,7 @@ alert starts a new one. Webhooks into ordinary channels and into forums can shar
 
 **Creating a Discord webhook:**
 * Right-click the channel you want
-* Edit Channel
+* Edit Channel → Integrations
 * Create Webhook
 * Give it a name and a logo if you like
 * Copy Webhook URL
@@ -279,7 +283,7 @@ ending in *(bot)* came from the bot's side.
 
 **When Twitch says no:** an alert can read **TIMEOUT REFUSED** rather than **TIMEOUT**. Twitch answers every deletion, timeout, ban and warning with a yes or a no, and a no is reported rather than swallowed: the viewer was not touched, nothing went into the undo trail and nothing was said in chat, so the alert is the only record. The **Status Log** page carries the reason — usually a target Twitch will not let a bot touch, a message somebody else has already removed, or a missing scope on the Streamer.bot Twitch account.
 
-**How the alerts look in Discord:** under *Webhook Appearance* on the *Discord Webhook* card there are two more fields, **Display Name** and **Avatar URL**. Discord names a new webhook itself and that name says nothing about what is posting, so these ship as `TwitchSentry-Log` and the TwitchSentry logo and ride along with every alert. You only need to name the webhook or give it a logo yourself if you want to. Empty either box and that override is not sent at all, and whatever the webhook carries in Discord shows through instead; that is the way back. Discord refuses a display name over 80 characters, or one containing *discord* or *clyde*, and refuses the whole post along with it, so TwitchSentry drops such a name rather than lose the alert — and the window warns you when you save one.
+**How the alerts look in Discord:** under *Webhook Appearance* on the *Discord Webhook* card there are two more fields, **Display Name** and **Avatar URL**. Discord names a new webhook itself and that name says nothing about what is posting, so these ship as `TwitchSentry-Log` and the TwitchSentry logo and ride along with every alert. Empty either box and that override is not sent at all, and whatever the webhook carries in Discord shows through instead; that is the way back. Discord refuses a display name over 80 characters, or one containing *discord* or *clyde*, and refuses the whole post along with it, so TwitchSentry drops such a name rather than lose the alert — and the window warns you when you save one.
 
 #### Discord bot (optional)
 
@@ -306,7 +310,8 @@ itself, thirteen in all:
 | ❌ REFUSED | Twitch said no |
 | ⚙️ CHANGED | a list or setting changed from chat, learned patterns applied |
 
-Only these thirteen are swapped on a thread; tags your moderators set by hand stay. A forum takes at most 20
+Only these thirteen are swapped on a thread; tags your moderators set by hand stay, unless the thread already
+carries Discord's five, when the oldest makes room. A forum takes at most 20
 tags, so if yours is full, the missing one is left out and the log says so. An alert undone with `!tsundo` is
 posted into the thread of the module that acted, with or without a bot.
 
@@ -419,7 +424,7 @@ this tab has no name or picture to set. GameVox may only show a new post once th
 browser tab, without an account. You send to a *topic*, and every device subscribed to it shows the alert. The
 same alerts as on the Discord tab, each with a switch of its own for ntfy, starting as the Discord ones
 do. A push shows the alert's title, with the action's emoji in front of it (🔨 a ban, ⏱️ a timeout, 🚨 a raid,
-the same as the Discord forum tags), and below it **User**, **Action** and the details line by line. A tap on it
+a follow wave or a lockdown, otherwise the same as the Discord forum tags), and below it **User**, **Action** and the details line by line. A tap on it
 opens your channel's mod view. Alerts that arrive together go out as one push, *TwitchSentry — 3 alerts*, as long
 as they fit into ntfy's 4096 bytes.
 
@@ -428,7 +433,7 @@ Every alert has a priority, which the ntfy app uses to decide how loud it is:
 | Priority | Alerts |
 |---|---|
 | Max | Hate Raid Protection's lockdowns |
-| High | bans, Raid Protection or Follow Wave Protection armed, Shield Mode, malicious links |
+| High | bans, Raid Protection or Follow Wave Protection armed, Shield Mode, malicious links, viewer spikes |
 | Default | timeouts, nukes, escalated warnings, restricted users, unban requests, suspicious links, listed accounts of the hate raid lists |
 | Low | all the others: deletions, Word Filter hits, warnings, Silent Bots, Shared Bot List bans and so on |
 | Min | Twitch sync changes, held messages allowed, permits granted and expired |
@@ -441,7 +446,7 @@ reach the phone at all, whatever their switches say:
 | All Alerts | every alert whose switch is on |
 | Low, Default, High And Max | all but the Min ones |
 | Default, High And Max (With Sound) | only the alerts the app makes a sound for |
-| High And Max | bans, raids, Shield Mode, malicious links and lockdowns |
+| High And Max | bans, raids and follow waves, Shield Mode, malicious links, viewer spikes and lockdowns |
 | Max Only (Lockdowns) | Hate Raid Protection's lockdowns |
 
 Each switch on the tab shows its priority on the right, and one whose priority is not picked is crossed out: it
@@ -449,8 +454,8 @@ keeps its setting, but sends nothing until that priority is picked again. The li
 counts how many alerts go out, how many are switched off and how many are crossed out.
 
 **Setting up a topic:** install the ntfy app on your phone (Google Play, F-Droid or the App Store), choose **Make
-A New Topic** on this tab and save. The button adds a topic on ntfy.sh with a name nobody guesses and puts that
-name on the clipboard; in the app, tap **+**, paste the name and choose **Subscribe**. Then **Send A Test
+A New Topic** on this tab and save. The button writes an ntfy.sh topic with a name nobody guesses into **ntfy
+Topic URLs** and puts that name on the clipboard; in the app, tap **+**, paste the name and choose **Subscribe**. Then **Send A Test
 Message**. In a browser, open [ntfy.sh/app](https://ntfy.sh/app) and subscribe the same way. On ntfy.sh a topic
 is its own password: anyone who knows its name can read it, so the window warns you about a short one. A server
 of your own works too: put its address in **ntfy Topic URLs** (`https://ntfy.example.com/your-topic`).
@@ -500,25 +505,25 @@ meanwhile, without holding up Discord or the other platforms; the Status Log say
 
 A small Windows notification in the corner of the screen, kept afterwards in Windows' notification
 centre. It works while the settings window is closed, and carries TwitchSentry's icon once the window
-has been opened at least once. The tab's switch in the band at the top turns all of them on or off; below
-it is one switch per kind:
+has been opened at least once. The tab's switch in the band at the top, on by default, turns all of them on
+or off; below it is one switch per kind:
 
 | Switch | Default | When |
 |---|---|---|
 | **On New Releases** | on | A new TwitchSentry release is out, or a newer translation of the window's or the chat's language was installed. Once per release and per language version; TwitchSentry looks for a release when Streamer.bot starts and each time the settings window opens, and for languages every ten minutes, installing them on its own. |
 | **On Deck Button Actions** | off | A [deck button](#deck-buttons) just did something: switched a profile, a module or an exemption, test mode, Raid Protection, an undo. |
 | **On Deck Button Problems** | on | A deck button could not do what it was asked, and why: a profile that no longer exists, a name that matches nothing, a `configs.json` that cannot be read. |
-| **On Silent Bots Found** | on | [Silent Bot Protection](#silent-bot-protection) found bot accounts sitting in chat, once per round, naming them. |
 
 Below those come the same switches as on the [Discord](#discord) tab, group for group and all off until
-you switch them on, except **On New Feed Patterns** and **On Stream End**, which start on. They do not need Discord at all, so the alerts can be on screen instead of, or as
+you switch them on, except **On Silent Bots Found**, **On New Feed Patterns** and **On Stream End**, which start on. They do not need Discord at all, so the alerts can be on screen instead of, or as
 well as, in a Discord channel. What one module reports within a few seconds arrives as one notification
 (*Raid Protection — Action Taken (5)*, with the first viewers named), so a raid does not bury the screen.
 
 **Show A Test Notification** sends one straight away, whatever is switched on. If nothing appears,
 Windows is holding it back: check *Do Not Disturb* (*Focus Assist*) and *Settings → System →
 Notifications*, where Streamer.bot has to be allowed to send notifications.
-<img width="396" height="149" alt="grafik" src="https://github.com/user-attachments/assets/0dada811-9bec-43c9-8f0d-47f97886b34f" />
+
+<img width="396" height="149" alt="The test notification in the corner of the screen" src="https://github.com/user-attachments/assets/0dada811-9bec-43c9-8f0d-47f97886b34f" />
 
 ---
 
@@ -531,13 +536,13 @@ Notifications*, where Streamer.bot has to be allowed to send notifications.
 | ![Easy mode](Utilities/screenshots/message-filter.png) | ![Expert mode](Utilities/screenshots/message-filter-expert.png) |
 
 
-Three tabs: **Checks**, **Chat Modes** and **Messages**. The checks look at how someone is chatting rather than at particular words: account age, ALL CAPS, emote spam, posting too fast or repeating yourself, code injection, and, if you switch them on, repeated words, symbol spam, walls of text, mass mentions, ASCII art and Zalgo text.
+Three tabs: **Checks**, **Chat Modes** and **Messages**. The checks look at how someone is chatting rather than at particular words: account age, ALL CAPS, repeated characters, emote spam, posting too fast or repeating yourself, code injection, and, if you switch them on, repeated words, symbol spam, walls of text, mass mentions, ASCII art and Zalgo text.
 
-No single one of those is proof of anything on its own — people shout, people spam emotes when something good happens — so with **Require Two Signals** on, a viewer who has chatted here before is only acted on when two of them show up together, while a newcomer to the channel can be acted on for any single one. Being new to Twitch is a risk factor that makes whatever else the message tripped count for more, not a finding by itself, unless **Act On Account Age Alone** under *Expert Tuning — Scoring* is on: then, from the `Strict` step of the slider up, a young account can be acted on with nothing else against it. Someone with a long history in your chat needs more evidence than a stranger does.
+No single one of those is proof of anything on its own — people shout, people spam emotes when something good happens — so with **Require Two Signals** on, a viewer with at least *Known After* (15) messages here is only acted on when two of them show up together, while anyone with fewer can be acted on for any single one. The count starts over when Streamer.bot restarts; *Trusted Users* always count as regulars. Being new to Twitch is a risk factor that makes whatever else the message tripped count for more, not a finding by itself, unless **Act On Account Age Alone** under *Expert Tuning — Scoring* is on: then, from the `Strict` step of the slider up, a young account can be acted on with nothing else against it. Someone with a long history in your chat needs more evidence than a stranger does.
 
 Each check has its own switch and there is no module-wide one: unticking every check is what silences it.
 
-**Repetition Spam** holds two checks. *Repeated characters* (`aaaaaaa`, `!!!!!!!`, `NOOOOOO`) used to be part of the caps check; it has its own switch now, and an install that never saved it keeps what the caps switch gave it. A stretched letter counts once towards the caps ratio, so one held-down key is one signal, not two. *Repeated words* catches the same word or a phrase of up to three words back to back (`lol lol lol lol lol`); a wall of emotes is left to the emote check. Repeated words are off by default.
+**Repetition Spam** holds two checks. *Repeated characters* (`aaaaaaa`, `!!!!!!!`, `NOOOOOO`) has its own switch, on by default. A stretched letter counts once towards the caps ratio, so one held-down key is one signal, not two. *Repeated words* catches the same word or a phrase of up to three words back to back (`lol lol lol lol lol`); a wall of emotes is left to the emote check. Repeated words are off by default.
 
 **Symbol Spam**, **Long Messages** and **Mass Mentions** are scored like caps and emotes, so a regular's single hit is discounted and *Require Two Signals* applies. All three are off by default. Symbols measure the share of punctuation and symbols in a message, leaving out emoji, emotes and whatever the ASCII art check counts; Long Messages flags anything over *Max. Characters* (300); Mass Mentions counts *different* @names (5).
 
@@ -549,9 +554,9 @@ Each check has its own switch and there is no module-wide one: unticking every c
 
 **Zalgo Text** works like ASCII art: a rule rather than a score, acting on regulars too, off by default. Writing never needs more than two marks on one letter, so only the third mark onwards is counted, and *Min. Stacked Marks* (10) of them is Zalgo text.
 
-In expert mode every check's card also carries its **Score Hit**, the weight that check adds to a message's score. What they add up against is under *Expert Tuning — Scoring* at the bottom of the tab: *Require Two Signals*, how many messages make a viewer known or a regular, and the threshold.
+In expert mode every scored check's card also carries its **Score Hit**, the weight that check adds to a message's score. What they add up against is under *Expert Tuning — Scoring* at the bottom of the tab: *Require Two Signals*, how many messages make a viewer known or a regular, and the threshold.
 
-**Chat Modes**, the second tab, deals with the whole chat rather than one viewer. When the Message Filter acts on enough *different* people inside the same window, a Twitch chat mode is switched on for everyone and lifted again on its own. Its main switch sits at the right of the band at the top while the tab is open; while it is off, the tab's name is dimmed with a ○. The tab reads top to bottom:
+**Chat Modes**, the second tab, deals with the whole chat rather than one viewer. When the Message Filter acts on enough *different* people inside the same window, a Twitch chat mode is switched on for everyone and lifted again on its own. Its main switch, **Switch Chat Modes On Automatically** (off by default), sits at the right of the band at the top while the tab is open; while it is off, the tab's name is dimmed with a ○. The tab reads top to bottom:
 
 - **When It Starts**: a sentence that says in plain words what the numbers add up to, then how many *Violations*, from at least how many different *Viewers*, *Within* how many seconds.
 - **Modes It May Use**: *Slow Mode* with its *Seconds Between Messages* and *Always Add Slow Mode*, *Follower-Only* with how long someone must have followed, *Emote-Only* and *Sub-Only*. A mode switched off here is skipped.
@@ -560,7 +565,7 @@ In expert mode every check's card also carries its **Score Hit**, the weight tha
 
 <img width="926" alt="Message Filter, Chat Modes tab" src="Utilities/screenshots/message-filter-chat-modes.png" />
 
-The third tab, **Messages**, holds what the Message Filter says in chat, including the two chat mode notices.
+The third tab, **Messages**, holds what the Message Filter says in chat, including the two chat mode notices. A timeout or ban for anything but flooding is announced with the wording on Spam Scoring's Messages tab.
 
 ## Link Filter
 
@@ -568,20 +573,20 @@ The third tab, **Messages**, holds what the Message Filter says in chat, includi
 
 Always on. A link from a viewer who is not exempt and holds no [permit](#permit) is removed the way **Default Action** on General Settings says, unless this page allows it. Two tabs: **Settings** and **Messages**.
 
-**Whitelisted Domains**, under *Allowed Domains*, is your own list of addresses that always pass. A domain on its own is an exact match: `youtube.com` allows that address and nothing after it. An entry with a path covers everything below it, on whole path segments: `twitch.tv/yourname` allows your channel and its clips, but not `twitch.tv/yournamefan`. A trailing `/*` allows anything after the part before it, and `*.youtube.com` covers youtube.com itself as well as every subdomain.
+**Whitelisted Domains**, under *Allowed Domains*, is your own list of addresses that always pass. A domain on its own is an exact match: `youtube.com` allows that address and nothing after it. An entry with a path covers everything below it, on whole path segments: `twitch.tv/yourname` allows your channel and its clips, but not `twitch.tv/yournamefan`. A trailing `/*` allows anything after the part before it. `*.youtube.com` covers youtube.com itself and every subdomain, again without anything after them; `*.youtube.com/*` allows all of it.
 
-**Always Allowed**, the card below it, is the shortcut for the entry most people write first: switches that let your own clips and videos through for everybody, without a permit and without a whitelist line. The channel names are read from whichever accounts Streamer.bot is signed in to, so a rename follows along.
+**Always Allowed**, the card below it, is the shortcut for the entry most people write first: switches that let your own clips and videos through for everybody, without a permit and without a whitelist line. The channel names are read from whichever accounts Streamer.bot is signed in to, so a rename follows along. Only your Twitch channel page is allowed by default.
 
 The switches come in two groups, because a link can only be checked against your channel when your channel's name is in it:
 
 - **Only Your Channel** — your Twitch clips (`twitch.tv/yourchannel/clip/…`), your Twitch channel page (`twitch.tv/yourchannel`, and the pages under it), your YouTube channel page (`youtube.com/@yourhandle`), your Kick clips and your Kick VODs. The address names your channel, so a clip or video of anybody else's is still judged by the Link Filter. A platform Streamer.bot is not signed in to matches nothing here.
 - **Any Channel** — the same shapes with the channel left open, each on its own switch: Twitch clips (`twitch.tv/anychannel/clip/…`, and `clips.twitch.tv/…` for the same clip by a shorter address), Twitch VOD links (`twitch.tv/videos/…`, which is what Twitch's own Share button gives for a VOD), YouTube videos, Shorts, live streams and clips, and Kick VOD links (`kick.com/video/…`). Ticking one allows that kind of link for every channel on the platform, not only yours. Most of these addresses name no channel at all; a clip address always names one, and that switch simply does not read it.
 
-They sit here rather than on the Permit page because they are not a permit: they keep working with Permit switched off entirely.
+They are not a permit and keep working with Permit switched off.
 
 **Check Every Posted Link**, the scan of every link with VirusTotal, is on the [Check Link](#check-link) page.
 
-**Held links.** With Twitch's *Hold Hyperlinks for Review* switched on, a link never reaches chat: Twitch holds it until a moderator answers. TwitchSentry still judges it, whether the AutoMod module is on or off. A link this page would remove is denied in Twitch's moderator queue; Twitch holding it is evidence enough, so the account is never timed out or banned for the link alone, whatever **Default Action** says. The Spam Learner reads the message like any removed one, and [Spam Scoring](#spam-scoring) judges it first: spam is denied and the account treated as **Default Action** says. A link this page allows, a link under a permit and an exempt viewer's link wait for your moderators. TwitchSentry never approves a held link.
+**Held links.** With Twitch's *Hold Hyperlinks for Review* switched on, a link never reaches chat: Twitch holds it until a moderator answers. TwitchSentry still judges it, whether the AutoMod module is on or off. A link this page would remove is denied in Twitch's moderator queue. It never reached chat, so the account is never timed out or banned for the link alone, whatever **Default Action** says. The Spam Learner reads the message like any removed one, and [Spam Scoring](#spam-scoring) judges it first: spam is denied and the account treated as **Default Action** says. A link this page allows, a link under a permit and an exempt viewer's link wait for your moderators. TwitchSentry never approves a held link.
 
 ## Word Filter
 
@@ -592,7 +597,7 @@ Your own list of words and phrases that are not welcome in your chat.
 - **A word or phrase matches as a whole word**, whatever its case and accents: `cheap` does not catch `cheaper`. A `*` stands for any letters (`*cheap*`), and an entry written as `/pattern/` is a regular expression.
 - **Catch Disguised Words** (on by default) also reads every message with its disguises off: lookalike letters from other alphabets, digits and signs standing in for letters (`h4te`, `$pam`), letters spaced out (`h a t e`, `h.a.t.e`) and letters held down (`haaaate`). Digits stuck on to dodge the list (`hate123`) do not hide a word either.
 - **There is no score.** A match is acted on whoever sends it, except moderators, the broadcaster and the viewers exempted on General Settings. **Page Action** (Delete, Timeout or Ban) applies to every entry set to *Page Action*; **Timeout Duration** sets the length of every timeout, an entry's own *Timeout* too. With Twitch Warn on, a deletion is handed over like the other filters'.
-- **Each entry** can be marked **Block On Twitch**, have its own action, and run out on its own after an hour, a day or a week, which is what a spoiler or today's drama wants.
+- **Each entry** can be marked **Block On Twitch**, have its own action, and run out on its own after anything from an hour to 30 days, which is what a spoiler or today's drama wants.
 - **Twitch's Blocked Terms**: Twitch's own list keeps a message out of chat, even while Streamer.bot is closed, and holds it for your moderators. While Streamer.bot runs, the held message comes to the Word Filter, whether the AutoMod module is on or off, and the entry it matches decides as in chat: *Delete* denies it in Twitch's moderator queue, a timeout or ban is followed by the denial, and a denial goes to Twitch Warn like a deletion. A message no entry matches (a term that is only on Twitch, for example with *Sync With Twitch* off) and an exempt viewer's message wait for your moderators; TwitchSentry never approves one. Twitch reports nothing for its private blocked terms, so those messages never reach TwitchSentry. Entries marked *Block On Twitch* are put on Twitch's list and taken off again when you unmark, remove or let them run out. What a moderator adds on Twitch is taken in; what a moderator deletes there goes from here too if it came from Twitch, and only loses its mark if it was made here. The two lists are compared after every save, every quarter of an hour while chat runs, and at once whenever a term is added to or deleted from Twitch's list. A failed read of Twitch's list never empties either side; an empty list is believed only when the next sync, minutes later, finds it empty too.
 - **`!nuke <word or phrase> [seconds]`** reaches back through the last stretch of chat (60 seconds unless the command says, 600 at most) and removes every matching message, by default with a timeout for each sender. The phrase then stays on the list for *Keep Blocking* minutes. One `!tsundo` takes the whole nuke back, `!tsundo @name` one viewer's part of it.
 - The list is never posted in chat: `!bwlist` only says how many entries there are, unless it is whispered.
@@ -609,13 +614,13 @@ Your own list of words and phrases that are not welcome in your chat.
 
 This does not judge a message by how many red flags it trips. It asks whether the message is built like an advert. An advert has parts: somewhere to go (**Destination**), something being sold (**Offer**), a way to redeem it (**Instrument**), the random `@handle` a spam bot signs with (**Tag**), and wording this channel has seen from spam before (**Signature**).
 
-One part on its own is a coincidence — plenty of ordinary messages have one. Two parts together is an advert. That is what the sensitivity slider controls, and why false positives are rare: no single keyword is ever the whole verdict.
+One part on its own is a coincidence — plenty of ordinary messages have one. Two parts together is an advert; **Require Two Parts** holds to that, and the sensitivity slider sets how strong the parts have to be. The one exception is an account with no history here: one decisive part, such as a known spam domain or a strong keyword, is enough. A regular is never acted on without a decisive part.
 
 A link Twitch holds for review (*Hold Hyperlinks for Review*) is judged the same way, though it never reached chat: an advert is denied in Twitch's moderator queue, the account timed out or banned as **Default Action** says, and reported to the Shared Bot List like any other. A held message never makes its sender a regular.
 
-**Fancy fonts change nothing.** Spam is often written in letters from other alphabets that only look Latin: Cherokee (`ᏙᏆᎬᎳᎬᎡᏚ`), Lisu, Greek, Cyrillic, Canadian syllabics, small capitals, boxed or circled letters, letters with strokes or stacked accents, or plain words padded with invisible characters. Before any list is read, all of that is read back as the letters it shows, and the Spam Learner and Raid Protection read messages the same way. Disguised letters that reveal wording from your lists are deliberate evasion and make that evidence decisive; harmless words in such a font stay harmless. A phrase on your lists also finds its words joined by underscores, and a Telegram bot named next to "tg" or "telegram" in a message selling viewers or followers is a hand-off, the same part of an advert as "add me on Discord".
+**Fancy fonts change nothing.** Spam is often written in letters from other alphabets that only look Latin: Cherokee (`ᏙᏆᎬᎳᎬᎡᏚ`), Lisu, Greek, Cyrillic, Canadian syllabics, small capitals, boxed or circled letters, letters with strokes or stacked accents, or plain words padded with invisible characters. Before any list is read, all of that is read back as the letters it shows, and the Spam Learner, Raid Protection, Hate Raid Protection and the Word Filter's *Catch Disguised Words* read messages the same way. Disguised letters that reveal wording from your lists are deliberate evasion and make that evidence decisive; harmless words in such a font stay harmless. A phrase on your lists also finds its words joined by underscores, and a Telegram bot named next to "tg" or "telegram" in a message selling viewers or followers is a hand-off, the same part of an advert as "add me on Discord".
 
-**Conversation Scam** is tracked separately, because it is a different animal from the bot that drops one advert and leaves. This account chats with you: it asks how long you have been streaming, says your channel looks a little empty, mentions that a logo or a VTuber model would fix that, and only then tells you it sells exactly that. No single message it sends is spam — the tell is the order. Four stages are tracked per account inside a window, they only count moving forwards, and it only acts once an account has walked them in order and ended on the offer. Being a familiar face does not buy an exemption here — it raises the bar to all four stages instead of three. Sitting in a channel for hours is how these accounts earn their standing in the first place.
+**Conversation Scam** is tracked separately, because it is a different animal from the bot that drops one advert and leaves. This account chats with you: it asks how long you have been streaming, says your channel looks a little empty, mentions that a logo or a VTuber model would fix that, and only then tells you it sells exactly that. No single message it sends is spam — the tell is the order. Four stages are tracked per account inside a window (*Conversation Window*, 45 minutes), they only count moving forwards, and it only acts once an account has walked three of them in order and ended on the offer. Being a familiar face does not buy an exemption here — it raises the bar to all four stages. Sitting in a channel for hours is how these accounts earn their standing in the first place. **Detect Conversation Scam** is on by default and has its own action, a one-day timeout unless you choose Report Only or Ban. It is still work in progress, so expect the odd false flag.
 
 **Bot Wave** catches what no single message gives away. A wave of brand-new accounts rotates its wording, so no two messages look alike and none of them need be an advert on its own; what it cannot vary is where it sends people. Within a short window (60 seconds by default) TwitchSentry counts the brand-new chatters whose first message names the same address: a link, a domain written with spaces or `dot`, an invite link, a Telegram bot. Once five of them share one (more during a raid, scaled with its size), that address counts as a known spam site for everyone still in the window: the messages already posted get the Default Action in one go, with one undo entry for all of them, every further message naming the address goes, and the accounts reach the Shared Bot List with the reason `bot_wave`. While the Spam Learner is on, an address that is a domain of its own also lands in your spam domains; an invite link, a Telegram bot or a page on a shared host does not. Regulars are never touched, Twitch links and the Link Filter's allowed domains never count, and a friendly raid's greetings name no address. The window, the number of senders and the raid share are in expert mode.
 
@@ -627,7 +632,7 @@ A link Twitch holds for review (*Hold Hyperlinks for Review*) is judged the same
 
 <img width="926" alt="Known Patterns" src="Utilities/screenshots/known-patterns.png" />
 
-The actual active rules every module checks against — `spam.json`, editable in place. Spam domains, keywords, strong keywords, domain endings, custom patterns and voucher-code patterns, plus the four **conversation beats** the scam detector matches on, and the **hand-off phrases** and **service offers** it acts on for accounts new to your chat. Add your own here, or approve what the Learner suggests. Don't forget **Save**. Easy mode shows the spam domains, the keywords and the hand-off and service lists; strong keywords, domain endings, both pattern lists and the conversation beats are in expert mode.
+The actual active rules every module checks against — `spam.json`, editable in place. Spam domains, keywords, strong keywords, domain endings, custom patterns and voucher-code patterns, plus the four **conversation beats** the scam detector matches on, and the **hand-off phrases** and **service offers**, which count as parts of an advert and decide on their own for an account new to your chat. Add your own here, or approve what the Learner suggests. Easy mode shows the spam domains, the keywords and the hand-off and service lists; strong keywords, domain endings, both pattern lists and the conversation beats are in expert mode.
 
 **New entries arrive on their own.** When a new viewer-selling site starts circulating, it is added once to the [spam feed](https://github.com/aaskjer/TwitchSentry/blob/main/Feed/README.md), and within about a quarter of an hour it shows up in these lists — no new version to import, and no window to open. TwitchSentry looks every ten minutes, and every file it fetches has to match the SHA256 the feed publishes for it, or it is not used. Each entry arrives exactly once: delete one here and it stays deleted. Your own custom patterns and voucher patterns are yours alone. **Receive New Entries** at the top of the page switches it off; the time of the last look is shown under **New Patterns**.
 
@@ -647,7 +652,7 @@ Watches what actually got removed and works out which words, phrases and domain 
 
 Only *content* violations feed it. The fact that somebody typed too fast tells you nothing about which of their words were spam, so behavioural violations contribute none. On top of that sit an **Ignore Terms** list, automatic protection for your own account names, a denylist for major brands, and the clean-chat sample described below. Your bot account is never learnt from, and with **Ignore Chat Bots** on (the default) neither are known chat bots such as Nightbot or StreamElements: their messages stay out of the learning and out of the clean-chat sample.
 
-The learner runs beside the filters rather than in their way: a removal never waits for it.
+**Reply In Chat** (on) posts in chat when the learner writes suggestions or adds rules itself; the wording is on its Messages tab.
 
 ## Suggestions
 
@@ -655,7 +660,7 @@ The learner runs beside the filters rather than in their way: a removal never wa
 
 Everything the Learner has proposed but not applied. Read the **Would hit** column first: that is how many messages from your own clean chat log the rule would have matched. Zero is what you want, and anything above zero is never auto-promoted. **Users** counts how many different people posted it, so one spammer repeating themselves counts once. Expert mode adds the statistics columns, among them **Discrim.**: how much more often it shows up in spam than in ordinary chat.
 
-**Probation** means a candidate is still building a record; **trusted** means it is proven enough to be auto-promoted, if you have turned that on. **Clear File** wipes the pending list and leaves your active rules alone.
+**Probation** means a candidate is still building a record; **trusted** means it is proven enough to be auto-promoted, if you have turned that on. **Approve** moves the selected suggestion into your lists on Known Patterns. **Clear File** wipes the pending list and leaves your active rules alone.
 
 ---
 
@@ -667,10 +672,10 @@ Everything the Learner has proposed but not applied. Read the **Would hit** colu
 |:---:|:---:|
 | ![Easy mode](Utilities/screenshots/raid-protection.png) | ![Expert mode](Utilities/screenshots/raid-protection-expert.png) |
 
-The same idea as the Message Filter, but stricter, and only armed for a limited window right after an incoming raid. It adds **swarm detection**, which spots several different accounts posting near-identical messages at once and checks that line against your spam lists; a link that is not on the Link Filter's whitelist counts as such wording too.
+**Off by default.** The same idea as the Message Filter, but stricter, and only armed for a limited window right after an incoming raid. Its **Action** ships as Delete, so a friendly raid caught by mistake loses only a message, and a raid from a channel on *Trusted Raiders* never arms it. It adds **swarm detection**, which spots several different accounts posting near-identical messages at once and checks that line against your spam lists; a link that is not on the Link Filter's whitelist counts as such wording too.
 Three tabs: **Detection** (sensitivity, the **Action** for a message it catches, what counts as a raid worth stopping and, in expert mode, the raid window, velocity, duplicate and swarm numbers), **Chat Modes** and **Messages**.
 
-**Chat Modes** works like the [Message Filter's](#message-filter), with three differences: **When It Starts** is one switch, *As Soon As A Raid Arrives* (otherwise the first mode goes on when a raid message crosses the score threshold); **Shield Mode** has its own card; and everything is lifted when the raid window ends rather than after a set time. A second wave of the same pattern moves up a step instead of re-picking the mode that is already running.
+**Chat Modes** works like the [Message Filter's](#message-filter), with three differences: **When It Starts** is one switch, *As Soon As A Raid Arrives* (otherwise the first mode goes on when a raid message crosses the score threshold); **Shield Mode** has its own card; and everything is lifted when the raid window ends rather than after a set time. With *Step Up If The Wave Continues* on, the next step comes only when the wave is still going half a minute after the last one. The tab has no switch of its own: it works whenever Raid Protection is on.
 
 <img width="926" alt="Raid Protection, Chat Modes tab" src="Utilities/screenshots/raid-protection-chat-modes.png" />
 
@@ -680,14 +685,15 @@ line, exactly as Streamer.bot lists them under *Action Queues*. They are paused 
 message crosses the score threshold, or when Raid Protection is armed by hand (a deck button, `!antiraid`
 or the panic button); a friendly raid that never crosses it leaves every queue running. When the raid window ends they
 run again, with what piled up meanwhile, or without it when **Clear Queues On Resume** is ticked. A queue
-Follow Wave Protection holds as well stays paused until its follow wave is over too. Only queues TwitchSentry
+Follow Wave or Hate Raid Protection holds as well stays paused until that module is done too. Only queues TwitchSentry
 paused are resumed, and test mode pauses nothing. Never name a queue TwitchSentry's own
 actions run in.
 
 **By hand**: `!antiraid` (on its own it toggles; `on` and `off` say which) or a [deck key](#deck-buttons)
-arms Raid Protection as an incoming raid does, without a raid: the raid window, plus the chat modes and
-Shield Mode where *As Soon As A Raid Arrives* and *Shield Mode On Raid* are on. Asked again while armed, it
-starts the window over without adding a chat mode; `off` lifts what arming put on.
+arms Raid Protection as an incoming raid does, without a raid: the raid window, plus the chat modes,
+Shield Mode and paused queues where *As Soon As A Raid Arrives*, *Shield Mode On Raid* and *Pause Queues
+During A Raid* are on. `!antiraid on` while armed starts the window over without adding a chat mode; `off`,
+or the bare command, lifts what arming put on. Nothing is armed while Raid Protection is switched off.
 
 ## Hate Raid Protection
 
@@ -697,6 +703,10 @@ starts the window over without adding a chat mode; `off` lifts what arming put o
 simply by typing into chat. Hate Raid Protection watches who writes in your chat for the first time, who follows,
 and which messages Twitch's AutoMod holds back, and when it is a hate raid it locks the chat down and lifts the
 lockdown again by itself. Three tabs: **Detection**, **Lockdown** and **Known Hate Accounts**.
+
+| Lockdown | Known Hate Accounts |
+|:---:|:---:|
+| ![Hate Raid Protection, Lockdown tab](Utilities/screenshots/hate-raid-protection-lockdown.png) | ![Hate Raid Protection, Known Hate Accounts tab](Utilities/screenshots/hate-raid-protection-known-hate-accounts.png) |
 
 - **Which accounts it looks at**: hate raids are run with accounts aged on purpose to get past age checks, so
   by default only accounts at least **Minimum Account Age (Days)** old (365) are looked at; younger ones are
@@ -717,7 +727,8 @@ lockdown again by itself. Three tabs: **Detection**, **Lockdown** and **Known Ha
   A message AutoMod holds back from a regular only counts towards the AutoMod signal. A link Twitch holds for
   review (*Hold Hyperlinks for Review*) does not count at all: Twitch holds every link, hateful or not.
 - **The lockdown**: every account of the wave goes into `Logs/hateraid-evidence.txt` first, with what it
-  wrote, for a report to Twitch. Then **Shield Mode** goes on (with the settings you gave it on Twitch), and
+  wrote, for a report to Twitch. Then **Shield Mode** goes on if it is ticked, as it is by default (with the
+  settings you gave it on Twitch), and
   **During A Lockdown** decides what happens to the wave:
   - *Ban* (the default) bans the wave's accounts, and the channel that raided you when a Twitch raid came
     first. A ban takes their messages with it, so the chat is not cleared and everybody else's stays.
@@ -739,8 +750,9 @@ lockdown again by itself. Three tabs: **Detection**, **Lockdown** and **Known Ha
   piled up meanwhile, or without it when **Clear Queues On Resume** is ticked. A queue Raid Protection or Follow Wave
   Protection holds as well stays paused until they are done too, and test mode pauses nothing. Never name a queue
   TwitchSentry's own actions run in.
-- **Known Hate Accounts**: [isdsdataarchive's lists](https://github.com/isdsdataarchive/twitch_ban_lists) of
-  hate raid participants, kept in `Cache/isds` and fetched every six hours, or at once with **Fetch Now**, which
+- **Known Hate Accounts**: with **Use The Lists** on (the default),
+  [isdsdataarchive's lists](https://github.com/isdsdataarchive/twitch_ban_lists) of hate raid participants,
+  kept in `Cache/isds` and fetched every six hours, or at once with **Fetch Now**, which
   also shows when they were last fetched and how many accounts they name. An account on them is acted on when it writes, follows or
   raids (and, with *Check Accounts Sitting In Chat*, while it lurks): **Action On A Listed Account** ships as
   *Restrict*, so only moderators see what it writes; *Notify Only*, *Monitor* and *Ban* are the others. During
@@ -767,15 +779,16 @@ lockdown again by itself. Three tabs: **Detection**, **Lockdown** and **Known Ha
 | ![Easy mode](Utilities/screenshots/follow-wave-protection.png) | ![Expert mode](Utilities/screenshots/follow-wave-protection-expert.png) |
 
 **Off by default.** It counts how many **different** accounts follow inside **Window (Seconds)**. Only once
-**Accounts Needed** is crossed does it look them up and compare their account data with your settings. An account
-that matches is blocked, which removes its follow and keeps it from doing anything further on your channel; while
-the action is *Report Only*, it is only reported, to the Shared Bot List as well.
+**Accounts Needed** is crossed does it look them up. An account that shows two of the signals below (an empty
+profile counts half, at the default sensitivity) is blocked rather than banned: a ban would leave the follow on
+your list, a block removes it and keeps the account from following again. While the action is *Report Only*, it
+is only reported, to the Shared Bot List as well.
 
 - Each account in the wave is judged on four things from that one lookup: **Young Account**, **Default
 Avatar**, **Empty Profile** and **Throwaway Name**.
-- **Age gates the two cosmetic checks.** An account three years old with no picture and no bio is not a bot, it
-is somebody who never filled the form in.
-- **It blocks rather than bans.** A ban leaves the follower on your list, while a block removes the follow and stops that account from following again.
+- **Age gates the two cosmetic checks.** Default Avatar and Empty Profile only count for an account younger than
+*Young Account (Days)* (14): an account three years old with no picture and no bio is somebody who never filled
+the form in.
 - **Report Only is the default**, because a block is invisible from the viewer's side: they simply cannot follow,
 and nobody tells them why. Every account it blocks is written to `followbot-blocks.txt` in the Logs folder,
 with the evidence that convicted it, and [`!tsundo`](#chat-commands) lifts the last one. **Open Folder**
@@ -787,12 +800,12 @@ that suits a follow wave: its accounts have only just followed. A mode another T
 stays on until that module is done too. Test mode switches none of them.
 - **Pause Queues** holds the Streamer.bot queues you name, your follow alerts for example, while a wave is
 going on, and lets them run again when the wave window ends, with what piled up meanwhile or without it when
-**Clear Queues On Resume** is ticked. A queue Raid Protection holds as well stays paused until both are done.
+**Clear Queues On Resume** is ticked. A queue Raid or Hate Raid Protection holds as well stays paused until both are done.
 Test mode pauses nothing, and like on Raid Protection, never name a queue TwitchSentry's own actions run in.
 - **By hand**: `!followwave` (on its own it toggles; `on` and `off` say which), a [deck key](#deck-buttons) or
 the OBS dock's **Follow Wave Protection** button arms it as a wave does, for **Stay Armed (Seconds)**: every follow
-meanwhile is judged, with Shield Mode and the paused queues where they are on. Asked again while armed, it starts
-the window over; `off` ends it.
+meanwhile is judged, with Shield Mode and the paused queues where they are on. `!followwave on` while armed starts
+the window over; `off`, or the bare command, ends it. Nothing is armed while Follow Wave Protection is switched off.
 - Its one chat message, **Follower Blocked**, is on the page's Messages tab and empty by default: the account it blocked is not there to read it.
 
 ## Silent Bot Protection
@@ -828,6 +841,8 @@ logged out and without chat. Those viewers never write and never show up among t
 but Twitch can remove them, and Twitch can penalise a channel for viewbotting it did not buy. The **Viewbot
 Alarm** tab of Silent Bot Protection has its own switch and works with Silent Bot Protection itself on or off.
 
+<img width="926" alt="Silent Bot Protection, Viewbot Alarm tab" src="Utilities/screenshots/silent-bot-protection-viewbot-alarm.png" />
+
 - On every Present Viewers round while you are live, it compares Twitch's viewer count with the number of
   people in chat, as Twitch counts them.
 - **When It Raises The Alarm**: the count rose by **Viewers More** (25) and by **Percent More** (50) over the
@@ -858,7 +873,8 @@ channels reported there.
   reports to the **Spam Bots** list, Silent Bot Protection to **Silent Bots**, the others to **Bot Waves**. Silent
   Bot Protection and Follow Wave Protection report on Report Only as well. Only the account is sent, never a chat message or which channel reported it. Test mode reports nothing, and lifting a ban or a
   timeout on Twitch takes the report back.
-- **What is banned**: an account at least two channels reported, from the lists switched on: **Spam Bots**,
+- **What is banned**: an account at least two independent sources reported, two channels or one channel and
+  isdsdataarchive's public ban lists, from the lists switched on: **Spam Bots**,
   **Silent Bots** and **Bot Waves** (all on). Each account is looked up on Twitch first; moderators, VIPs,
   partners, affiliates, the bot account and the viewers exempted on General Settings are never banned. Up to
   30 accounts are banned per round, so a long list is worked through over hours rather than in one burst.
@@ -885,8 +901,8 @@ by itself. So the moment Twitch reports the stream offline, the modes ticked her
 what this page switched on, and nothing else.
 
 - Streamer.bot has to be running when the stream ends.
-- With [Discord](#discord) switched on, **On Chat Modes Switched** posts *Chat Modes On* as the stream ends
-  and *Chat Modes Lifted* as it goes live, naming any mode Twitch would not switch.
+- **On Chat Modes Switched**, on every [Notifications](#notifications) tab, reports *Chat Modes On* as the
+  stream ends and *Chat Modes Lifted* as it goes live, naming any mode Twitch would not switch.
 - What it switched on is remembered across a restart of Streamer.bot, so going live lifts it even then.
 - A Shield Mode that was already on is left alone, and never switched off when you go live.
 - Leave a mode unticked here if your channel keeps it on all the time: going live switches off whatever
@@ -897,7 +913,7 @@ what this page switched on, and nothing else.
 
 # Moderation
 
-These are off by default, except Permit. Each one is optional: the chat filters and spam scoring are the core, and everything here is something you may or may not want.
+These are off by default, except Permit.
 
 ## AutoMod
 
@@ -907,9 +923,11 @@ These are off by default, except Permit. Each one is optional: the chat filters 
 
 A link Twitch holds because *Hold Hyperlinks for Review* is on is not AutoMod judging words and is not answered here: the [Link Filter](#link-filter) and Spam Scoring answer it. A message Twitch holds for one of your Blocked Terms goes to the [Word Filter](#word-filter) while it is switched on. The **Whitelist** only answers AutoMod misreading a word; it never lets a held link or one of your own Blocked Terms through.
 
-**Ban Evasion** (off by default) acts on the rating Twitch gives an account it compares with the ones banned here before: *likely* only, or *possible* too. Twitch's own Suspicious User Controls can already monitor or restrict such accounts; this adds a ban if you want one, the Action Log, Discord and `!tsundo`. Each account is acted on once a day. The reason Twitch records with such a ban is on the page's Messages tab.
+**Ban Evasion** (off by default) acts on the rating Twitch gives an account it compares with the ones banned here before: *likely* only, or *possible* too. Twitch's own Suspicious User Controls can already monitor or restrict such accounts; this adds a restriction or a ban (**Evader Action**, Restrict by default), or only a report, with the Action Log, your notifications and `!tsundo`. Each account is acted on once a day. The reason Twitch records with such a ban is on the page's Messages tab.
 
-**Unban requests** are always written to the Action Log, and posted to Discord or shown as a Windows notification wherever **On Unban Requests** is switched on under [Notifications](#notifications), with what TwitchSentry's logs say about the account beside them: which module acted, when, why and on which message, archived months included. This works with the AutoMod module switched off too. The decision is still made in Twitch's moderator view.
+**Restrict Repeat Offenders** (off by default) restricts a viewer once AutoMod has denied *Denials Before Restricting* of their messages within *Denial Count Reset (Hours)*. **Handle Restricted Users** has it answer the held messages of accounts Twitch restricts as well, the way *Restricted User Action* says.
+
+**Unban requests** are always written to the Action Log, and sent wherever **On Unban Requests** is switched on under [Notifications](#notifications), with what TwitchSentry's logs say about the account beside them: which module acted, when, why and on which message, the last five, earlier days included. This works with the AutoMod module switched off too. The decision is still made in Twitch's moderator view.
 
 ## Twitch Warn
 
@@ -939,14 +957,14 @@ With **Accept !permitme** on (card *Chat Requests*), viewers can ask in chat as 
 <img width="926" alt="Check Link" src="Utilities/screenshots/check-link.png" />
 
 
-Two jobs. Anyone can scan a URL on demand with `!checklink <url>`, and the second job scans every link posted in chat automatically, on top of the Link Filter's own rules. The automatic scan looks at the whole link, so a file on a shared host such as `cdn.discordapp.com` is judged by itself rather than by its host. The command takes one link and nothing else: with more, Check Link answers with *More Than A Link Message*, scans nothing, and the filters judge the message like any other.
+Two jobs. Anyone can scan a URL on demand with `!checklink <url>`, and with **Check Every Posted Link** on (off by default) every link posted in chat is scanned too, on top of the Link Filter's own rules. The automatic scan looks at the whole link, so a file on a shared host such as `cdn.discordapp.com` is judged by itself rather than by its host. The command takes one link and nothing else: with more, Check Link answers with *More Than A Link Message*, scans nothing, and the filters judge the message like any other.
 It uses VirusTotal (free key) and, for a second opinion, IPQualityScore if you like (**Use IPQS**); either of the two on its own is enough to scan. IPQS rates a link from 0 to 100; the default threshold is 75, with a stricter one for domains it also reports as recently registered, because brand-new throwaway domains are a common phishing trick. Both thresholds, the scanner limits, the result cache, link defanging and whispered checks are in expert mode.
 
 ## Voting
 
 <img width="926" alt="Voting" src="Utilities/screenshots/voting.png" />
 
-Lets chat decide! `!vote @user` starts or joins a vote, and if enough *different* viewers vote within the time window, that person is timed out, or banned if you allow it. When the window runs out, the vote resets. Subscribers and VIPs can be exempted, there are separate exclusion lists for users and Streamer.bot groups, and **nobody above VIP can ever be voted out**.
+`!vote @user` starts or joins a vote, and if enough *different* viewers vote within the time window, that person is timed out, or banned if you allow it. When the window runs out, the vote resets. Subscribers and VIPs can be exempted, there are separate exclusion lists for users and Streamer.bot groups, and **nobody above VIP can ever be voted out**.
 
 ---
 
@@ -965,8 +983,10 @@ The messages come in English, German, Spanish, French and Brazilian Portuguese: 
 | ![AutoMod → Messages](Utilities/screenshots/automod-messages.png) | ![Twitch Warn → Messages](Utilities/screenshots/twitch-warn-messages.png) | ![Permit → Messages](Utilities/screenshots/permit-messages.png) |
 | Check Link → Messages | Voting → Messages | Word Filter → Messages |
 | ![Check Link → Messages](Utilities/screenshots/check-link-messages.png) | ![Voting → Messages](Utilities/screenshots/voting-messages.png) | ![Word Filter → Messages](Utilities/screenshots/word-filter-messages.png) |
-| Follow Wave Protection → Messages |  |  |
-| ![Follow Wave Protection → Messages](Utilities/screenshots/follow-wave-protection-messages.png) |  |  |
+| Follow Wave Protection → Messages | Hate Raid Protection → Messages | Silent Bot Protection → Messages |
+| ![Follow Wave Protection → Messages](Utilities/screenshots/follow-wave-protection-messages.png) | ![Hate Raid Protection → Messages](Utilities/screenshots/hate-raid-protection-messages.png) | ![Silent Bot Protection → Messages](Utilities/screenshots/silent-bot-protection-messages.png) |
+| Shared Bot List → Messages |  |  |
+| ![Shared Bot List → Messages](Utilities/screenshots/shared-bot-list-messages.png) |  |  |
 
 ## Speaking of a viewer by their pronouns
 
@@ -1006,7 +1026,7 @@ word to change, so these viewers get the third form instead.
 
 <img width="926" alt="Action Log" src="Utilities/screenshots/action-log.png" />
 
-Every action involving a viewer on the day picked at the top, filterable by module and by result, with the raw line underneath. This is the page for *what happened*. Each module brings its own columns, and **Details** holds whatever a line says that has no column of its own, such as the changes of a Word Filter sync. A removed message has a **Message** column, so you can judge the removal without opening another page.
+Every action involving a viewer on the day picked at the top, filterable by module and by result, with the raw line underneath. Each module brings its own columns, and **Details** holds whatever a line says that has no column of its own, such as the changes of a Word Filter sync. A removed message has a **Message** column, so you can judge the removal without opening another page.
 
 Each day starts a new `action-log.txt` at midnight, and so does every other log in the `Logs` folder except the Clean Chat Log. The day before is moved aside in the same folder as `action-log-2026-11-24.txt` and so on, and nothing is deleted; the day list at the top of the page reads them, newest first, the way the Status Log picks a day of the Streamer.bot log. The Home counters still count the older days, the stream summary reads every day a stream ran through, and the Spam Learner's History Lines reach back into them, so a new day does not start its memory from nothing.
 
@@ -1022,12 +1042,12 @@ What was done to each viewer, kept for good: every ban, timeout, deleted message
 - **The history follows the viewer's ID**, so it stays with them through a change of name. Each time the stream goes live the names are compared with Twitch; the list then shows who used to be called what, and how often they have renamed. Search finds a viewer under an earlier name too.
 - **TwitchSentry's own actions** carry the module that took them. What a moderator did carries the moderator's name, as far as Twitch reports it; for a deleted message Twitch names nobody.
 
-**Recording.** 'Keep A User History' writes each action into `Settings/user-history.jsonl` the moment it happens. 'Write To Streamer.bot User Variables' copies the history into each viewer's user variables, where Streamer.bot shows it and your other actions can read it:
+**Recording.** Both switches are on by default. 'Keep A User History' writes each action into `Settings/user-history.jsonl` the moment it happens. 'Write To Streamer.bot User Variables' copies the history into each viewer's user variables, where Streamer.bot shows it and your other actions can read it:
 
 | User variable | Holds |
 |---|---|
 | `ts_bans`, `ts_timeouts`, `ts_deletes`, `ts_warns` | How many of each still count: an entry marked *Invalid* does not, a lifted or expired one does. |
-| `ts_history` | The entries as JSON: when (to the minute), what, by whom, the module, the seconds, the reason and the mark, plus the earlier names. No message text. |
+| `ts_history` | The entries as JSON: when (to the minute), what, by whom, the module, the seconds, the reason, the mark and your note, plus the earlier names and when the viewer was reset. No message text. |
 
 The copy is made once TwitchSentry has taken no action for half a minute and stops again the moment it acts, so a bot wave is never slowed down by it. Accounts that were treated alike in the same minute are written in one call, which is why even a wave of hundreds takes a few seconds.
 
@@ -1041,7 +1061,7 @@ What TwitchSentry has been saying about *itself*, pulled out of the Streamer.bot
 
 <img width="926" alt="Spam Log" src="Utilities/screenshots/spam-log.png" />
 
-The **Spam Log** is every message the Spam Filter and the Link Filter removed on the day picked at the top, exactly as it was posted. The Spam Learner learns from it, and it is the page to open when you disagree with one of those removals. Earlier days are in `spam-log-2026-11-24.txt` and so on, beside it in the `Logs` folder, and the Spam Learner keeps reading them.
+The **Spam Log** is every message Spam Scoring and the Link Filter removed on the day picked at the top, exactly as it was posted. The Spam Learner learns from it, and it is the page to open when you disagree with one of those removals. Earlier days are in `spam-log-2026-11-24.txt` and so on, beside it in the `Logs` folder, and the Spam Learner keeps reading them.
 
 ## Clean Chat Log
 
@@ -1057,13 +1077,13 @@ The **Clean Chat Log** is the opposite of the Spam Log: a sample of ordinary cha
 
 <img width="926" alt="Manual" src="Utilities/screenshots/manual.png" />
 
-Five tabs. **Getting Started** has five first steps, each with a link to its page, and what to do when something goes wrong. **Pages** holds the longer explanation behind every card with a **?** in its corner, page by page in the order of the sidebar. **Terms** explains the words the window uses, from *Score* to *Shield Mode*, A to Z with a filter, and links each one to the page and card it belongs to. **Commands** lists every [chat command](#chat-commands). **Deck Buttons** lists every argument a [deck key](#deck-buttons) or the OBS dock can send, each with the values it takes: the modules, the profiles (yours as well), the exemptions, the Always Allowed switches, where alerts go and the placeholders for a key's title.
+Five tabs. **Getting Started** has five first steps, with a link to their page where they have one, and what to do when something goes wrong. **Pages** holds the longer explanation behind every card with a **?** in its corner, page by page in the order of the sidebar. **Terms** explains the words the window uses, from *Score* to *Shield Mode*, A to Z with a filter, and links each one to the page and card it belongs to. **Commands** lists every [chat command](#chat-commands). **Deck Buttons** lists every argument a [deck key](#deck-buttons) or the OBS dock can send, each with the values it takes: the modules, the profiles (yours as well), the exemptions, the Always Allowed switches, where alerts go and the placeholders for a key's title.
 
 <img width="926" alt="Manual, Terms tab" src="Utilities/screenshots/manual-terms.png" />
 
 A **?** opens the Manual at its card's section on the Pages tab and lights it up for a moment; **← Back to …** at the top takes you back to the page you came from, scrolled to where you left it. Opened from the sidebar or from Home, the Manual has no back button.
 
-The cards themselves stay short: an explanation of a sentence or two lives only in the Manual, a longer one keeps a short version under the card's *How does this work?*. Installing TwitchSentry and where the files live are covered only here, in the online manual, which the Manual page links to.
+Installing TwitchSentry and where the files live are covered only here, in the online manual, which the Manual page links to.
 
 ## Backup & Restore
 
@@ -1074,9 +1094,9 @@ files are things nothing can give back: your settings and the replies you have w
 keywords, phrases and domain endings the Spam Learner has built up from months of your own chat.
 
 **Backing up** writes a dated folder of ordinary files. Tick what goes in: settings and chat messages,
-learned spam data, language files, logs, cache. The first two are the parts nothing can give back; they
-and the language files are ticked by default. All five ticked is the whole TwitchSentry folder, a few hundred kilobytes unless
-you keep long logs. *Backup Folder* is where they go — leave it empty and they land in a `Backups` folder inside
+learned spam data, language files, logs, cache. The first three are ticked by default. All five together
+come to a few hundred kilobytes unless you keep long logs; the User History (`Settings/user-history.jsonl`)
+is not part of a backup. *Backup Folder* is where they go — leave it empty and they land in a `Backups` folder inside
 TwitchSentry itself, which is better than nothing but shares a disk with the thing it is protecting,
 so point it at a second drive or a synced folder if you have one. Pressing **Back Up Now** saves your
 settings first, so the copy is never taken around edits you have not committed.
@@ -1085,7 +1105,7 @@ settings first, so the copy is never taken around edits you have not committed.
 that backup actually contains are touched and nothing is ever deleted — a settings-only backup leaves
 your logs and your learned spam data exactly where they are. A copy of the current state is put aside
 first, in the same backup folder, so a restore you did not mean is itself undoable, and the settings
-window reopens afterwards showing what was restored. A folder that is not a TwitchSentry backup is
+window reopens afterwards showing what was restored; changes in it you had not saved are discarded. A folder that is not a TwitchSentry backup is
 refused rather than copied.
 
 Because a backup is a plain folder, you can also open it, read it, and copy a single file back by
@@ -1098,16 +1118,22 @@ offered, newest first — or open the folder, correct the file and check again, 
 which renames the damaged file to `.bak` beside itself and keeps saying so in the window until you save.
 A file that is simply not there yet, as on a fresh install, is not damaged and nothing is said.
 
+## About & Links
+
+Who is behind TwitchSentry, its contributors and translators, the links to Twitch, GitHub and the Streamer.bot
+Discord thread, and the data and services it draws on, each with its address.
+
 ---
 
 # Deck buttons
 
-<img width="607" height="395" alt="grafik" src="https://github.com/user-attachments/assets/a7de0cf7-a274-4968-b2d0-f54963dffad3" />
+<img width="607" height="395" alt="A Streamer.bot Deck page with TwitchSentry buttons" src="https://github.com/user-attachments/assets/a7de0cf7-a274-4968-b2d0-f54963dffad3" />
 
 A Stream Deck key, a Streamer.bot Deck button or the [OBS dock](#the-obs-dock) can do what a streamer wants
-mid-stream without opening the settings window: switch profiles, switch a module, an exemption or an Always
-Allowed link, change what AutoMod does with held messages, start or end test mode, arm Raid Protection,
-take the last action back, grant or end link permits, or switch Silent Bot Protection between reporting and banning. The action behind them is **`[TS] - Deck`**.
+mid-stream without opening the settings window: switch profiles, a module, a Notifications tab, an exemption or
+an Always Allowed link, change what AutoMod and Silent Bot Protection do, start or end test mode, arm Raid or
+Follow Wave Protection, lock the chat down against a hate raid, take the last action back, or grant, refuse and
+end link permits. The action behind them is **`[TS] - Deck`**.
 It works on what the other actions share — `configs.json`, the Profiles folder and Streamer.bot's globals —
 so it does not matter whether the settings window is open.
 
@@ -1134,16 +1160,16 @@ A key runs `[TS] - Deck` and says in an argument what it wants:
 | `tsRaid` | `on` | Arms Raid Protection now, without a raid, `off` disarms it, `toggle` switches between the two |
 | `tsHateRaid` | `on` | Locks the chat down as Hate Raid Protection does in a hate raid, `off` lifts the lockdown, `toggle` switches between the two |
 | `tsFollowWave` | `on` | Arms Follow Wave Protection as a follow wave does, `off` disarms it, `toggle` switches between the two |
-| `tsUndo` | `last` | Takes back the last timeout, ban, restriction, monitoring or block, as `!tsundo` does; `@name` takes back that viewer's last one |
+| `tsUndo` | `last` | Takes back the last timeout, ban, restriction, monitoring, block or batch, as `!tsundo` does; `@name` takes back that viewer's last one |
 | `tsForget` | `@name` | Takes the last entry, or that viewer's last one, off the undo trail without asking Twitch: for something a moderator already lifted on Twitch itself |
 | `tsPermit` | `last` | Grants a link permit the way `!permit` does: `last` to the newest request waiting for a button (Channel Points or `!permitme`), else to the viewer whose link the Link Filter removed most recently in this stream, `@name` to anyone. A number after it sets the seconds (`@name 120`), within *Max Permit Duration (Seconds)* |
 | `tsPermitDeny` | `last` | Refuses the newest request waiting for a button, or `@name`'s; a Channel Points request gets its points back |
 | `tsPermitRevoke` | `all` | Ends link permits early, as `!endpermit` does: `all` every running one, `last` the newest, `@name` that viewer's |
-| `tsPermitForget` | `last` | Takes the newest entry, or that viewer's, off the list of removed links without granting anything |
+| `tsPermitForget` | `last` | Takes the newest entry, or with `@name` every one of that viewer's, off the list of removed links without granting anything |
 | `tsState` | `now` | Changes nothing. It only writes down again where everything stands, for the [OBS dock](#the-obs-dock) or for a key that [shows the profile](#a-key-that-shows-what-it-switched) |
 | `tsRefresh` | `now` | Changes nothing. It draws every key again that shows a title, a colour or a side, where that changed |
 
-The state after a module or an exemption is `on` or `off` (`an` and `aus` work too). Left out, the key
+The state after a module, a Notifications tab, an exemption or an Always Allowed switch is `on` or `off` (`an` and `aus` work too). Left out, the key
 switches the setting over, which is what a plain key wants. Names ignore upper and lower case, spaces and
 dashes, so `follow-wave-protection on` is Follow Wave Protection.
 
@@ -1186,14 +1212,16 @@ A Stream Deck key can show the state its press left behind instead of a fixed la
 
 - **`tsTitle = auto`** writes TwitchSentry's own few words: the name on the key and **On** or **Off** for a
   module, an exemption, test mode or an armed protection, the profile that is running for a profile key (with a
-  `*` once a setting was changed since), and whom the next undo sets free.
+  `*` once a setting was changed since), and whom the next undo sets free; Allow or Deny for AutoMod, Ban or
+  Report Only for Silent Bot Protection, and on a permit key the viewer it acts on next.
 - **Words of your own** with placeholders: `{state}` (On or Off, in the window's language), `{state:LIVE|OFF}`
-  (your own words for on and off), `{name}` (the name on the key), `{profile}`, `{until}` (when test mode
-  or the raid window ends) and `{last}` (the viewer the next undo sets free). `\n` starts a new line, as in
+  (your own words for on and off), `{name}` (the name on the key), `{profile}`, `{until}` (when test mode,
+  the raid window or the follow wave window ends) and `{last}` (the viewer the next undo sets free). `\n` starts a new line, as in
   `{name}\n{state:ON|OFF}`.
 
 **`tsColor`** paints the key as well: `auto` is green for on (a `tsPermit` or `tsPermitDeny` key while a
-viewer asks for a permit, a `tsPermitRevoke` key while a permit runs), red for an armed Raid Protection, amber for
+viewer asks for a permit, a `tsPermitRevoke` key while a permit runs), red for an armed Raid or Follow Wave
+Protection, a hate raid lockdown or a panic, amber for
 test mode and dark grey for off; `#1E7B34|#2B2B2B` gives colours of your own for on and off, and one colour
 paints it the same either way. It replaces the key's background, so leave it out on a key with an icon of
 its own.
@@ -1242,12 +1270,13 @@ runs, `[TS] - Deck` unless yours has another name.
   Request** and **Revoke All**; the button itself takes the full name. Each entry says on the right what a press
   does, and the search field at the top narrows the list as you type. The profile running, and a switch that is
   on, are lit; Test Mode, Raid Protection and Follow Wave Protection show the time they have left; **Grant
-  Permit** turns green while a viewer asks for a permit through Channel Points. The dock keeps them in OBS's own
+  Permit** turns green while a viewer asks for a permit through Channel Points or `!permitme`. The dock keeps them in OBS's own
   browser storage, so each dock has its own.
 
   <img width="462" alt="The OBS dock's button list" src="Utilities/screenshots/obs-dock-buttons.png" />
 - **Modules** (with **AutoMod Action**, Deny or Allow, **Silent Bot Action**, Report Only or Ban, and **Hate Raid Lockdown**, each on a
-  rail in its page's colour under its module and faded while that module is off), **Notifications** (the main
+  rail in its page's colour under its module and faded while that module is off, Hate Raid Lockdown hidden
+  instead), **Notifications** (the main
   switch of each tab: Discord, Stoat, GameVox, ntfy and Windows), **Exemptions**, **Always Allowed**, **Recent
   Actions** and **Permit** fold away with a click on their heading, and the dock remembers which are folded.
   Every switch shows its state, and a click flips it. Always Allowed names its switches *Your …* for links of
@@ -1284,20 +1313,21 @@ web page, and opened in a browser on the same PC it works the same way.
 - **Modules, Notifications and exemptions** are the master switch at the top of a module's page or of a tab on
   the Notifications page, and the three exemptions on General Settings, written the same way the window writes them. The Link Filter, Spam Scoring and the
   Message Filter have no switch, by design, so a key cannot switch them off either.
-- **Always Allowed** and **AutoMod Action** are the same switches as on General Settings and the AutoMod
+- **Always Allowed** and **AutoMod Action** are the same switches as on the Link Filter and the AutoMod
   page. AutoMod's answer can be changed while the AutoMod module is off; it applies once it is on.
-- **Silent Bot Action** is *Action On A Silent Bot* on Silent Bot Protection page, and works the same way.
+- **Silent Bot Action** is *Action On A Silent Bot* on the Silent Bot Protection page.
 - **Test mode** is the same as the one in the ☰ menu: it runs for the *Test Duration* under ☰ → Options and ends by itself when its time is up.
-- **Arming Raid Protection** does what an incoming raid does: the raid window, plus the chat modes and
-  Shield Mode where *As Soon As A Raid Arrives* and *Shield Mode On Raid* are on. It is for a wave of accounts
-  that never came as a raid, so there is no raider to trust and no raid size to measure, and *Trusted
-  Raiders* and *Min. Raid Viewers* do not apply. Pressed again while armed, it starts the window over
-  without adding a chat mode. `disarm` lifts what arming put on, as the window running out would. Raid
-  Protection itself has to be switched on.
+- **Arming Raid Protection** does what an incoming raid does: the raid window, plus the chat modes, Shield
+  Mode and paused queues where *As Soon As A Raid Arrives*, *Shield Mode On Raid* and *Pause Queues During A
+  Raid* are on. It is for a wave of accounts that never came as a raid, so there is no raider to trust and no
+  raid size to measure, and *Trusted Raiders* and *Min. Raid Viewers* do not apply. A key set to `on`, pressed
+  again while armed, starts the window over without adding a chat mode; `off`, a plain key or `toggle` lifts
+  what arming put on, as the window running out would. Raid Protection itself has to be switched on.
 - **Arming Follow Wave Protection** does what a follow wave does, for *Stay Armed (Seconds)*: every follow
   meanwhile is judged, with Shield Mode and the paused queues where they are on. Until a real wave crosses the
-  threshold, the accounts it flags stay off the Shared Bot List. Pressed again while armed, it starts the window
-  over. Follow Wave Protection itself has to be switched on.
+  threshold, the accounts it flags stay off the Shared Bot List. A key set to `on`, pressed again while armed,
+  starts the window over; `off`, a plain key or `toggle` disarms it. Follow Wave Protection itself has to be
+  switched on.
 - **Hate Raid Lockdown** locks the chat down as a detected hate raid does: Shield Mode, the chat modes and the
   queues you named, and accounts arriving meanwhile judged as in any lockdown. Started by hand, it bans no raider and
   does not lift itself after a quiet spell, only by hand (`off`, the key again, or `!hateraid off`) or after its
@@ -1319,7 +1349,7 @@ a key counts down in the strip, as it does from the menu.
 
 # Chat commands
 
-Moderator-only unless noted. TwitchSentry recognises each command by its Streamer.bot command id, so a command or trigger word renamed in the Commands tab keeps working; a command deleted and made again gets a new id and is no longer TwitchSentry's. A viewer's `!checklink <link>` is left to Check Link while Check Link is on, but only when everything after the command is exactly one valid link. With anything else after it, TwitchSentry answers that the message holds more than a link, scans nothing, and every filter checks the message as usual. Any other message that starts with a command is checked like every other message — moderators and the broadcaster are exempt from the filters anyway.
+Moderator-only unless noted. TwitchSentry recognises each command by its Streamer.bot command id, so a command or trigger word renamed in the Commands tab keeps working; a command deleted and made again gets a new id and is no longer TwitchSentry's. The list commands work in chat while *Allow Chat Commands* on General Settings is on, and by whisper with *Allow Whisper Commands*. A viewer's `!checklink` is spared by the filters only when it holds exactly one link ([Check Link](#check-link)); any other message that starts with a command is checked like every other message — moderators and the broadcaster are exempt from the filters anyway.
 
 | Command | Manages |
 |---|---|
@@ -1329,16 +1359,16 @@ Moderator-only unless noted. TwitchSentry recognises each command by its Streame
 | `!permitme` | Asks for a link permit, which waits for a button or a moderator's `!permit` *(anyone, while **Accept !permitme** is on)* |
 | `!vote @user` | Starts or joins a vote *(anyone)* |
 | `!endvote` | Ends the running vote early |
-| `!wladd` / `!wlremove` / `!wllist` | Whitelisted Domains |
+| `!wladd` / `!wlremove` / `!wllist` | Whitelisted Domains on the Link Filter page |
 | `!amadd` / `!amremove` / `!amlist` | AutoMod Whitelist |
 | `!euadd` / `!euremove` / `!eulist` | Excluded Users |
 | `!egadd` / `!egremove` / `!eglist` | Excluded Groups |
 | `!veuadd` / `!veuremove` / `!veulist` | Vote-Excluded Users |
 | `!vegadd` / `!vegremove` / `!veglist` | Vote-Excluded Groups |
-| `!kwadd` / `!kwremove` / `!kwlist` | Spam Keywords |
-| `!tldadd` / `!tldremove` / `!tldlist` | Spaced-URL TLDs |
-| `!bwadd <word> [2h] [twitch] [delete\|timeout\|ban]` / `!bwremove` / `!bwlist` | Blocked Words on the Word Filter page. `!bwlist` says only how many there are, unless whispered |
-| `!nuke <phrase> [seconds]` | Removes every message with that phrase from the last stretch of chat, by default with a timeout for each sender |
+| `!kwadd` / `!kwremove` / `!kwlist` | Keywords on Known Patterns |
+| `!tldadd` / `!tldremove` / `!tldlist` | Domain endings on Known Patterns |
+| `!bwadd <word> [2h] [twitch] [delete\|timeout\|ban]` / `!bwremove` / `!bwlist` | Blocked Words on the Word Filter page. `!bwlist` says only how many there are, unless whispered (with *Allow Whisper Commands* on) |
+| `!nuke <phrase> [seconds back]` | Removes every message with that phrase from the last minute of chat, or as far back as given (600 seconds at most), by default with a timeout for each sender |
 | `!tsundo [@user]` | Takes back the last timeout, ban, restriction, monitoring, block or batch (a whole nuke, a wave, a Silent Bot round, up to 40 accounts of a lockdown), or that viewer's last one |
 | `!hateraid [on\|off]` | Locks the chat down as [Hate Raid Protection](#hate-raid-protection) does in a hate raid, or lifts the lockdown. Without on or off, it toggles |
 | `!antiraid [on\|off]` | Arms [Raid Protection](#raid-protection) as an incoming raid does, or disarms it. Without on or off, it toggles |
@@ -1354,12 +1384,12 @@ Moderator-only unless noted. TwitchSentry recognises each command by its Streame
 
 ☰ → **Change Language** has two tabs, and each language is chosen on its own: a channel can run the window in English and talk to its chat in German.
 
-- **Window** — the settings window ships in English, German, Spanish, French and Brazilian Portuguese, and Dutch comes from the community. Pick one; the window closes and reopens in it.
+- **Window** — the settings window ships in English, German, Spanish, French and Brazilian Portuguese, and Dutch comes from the community. Pick one, **Download** it if it is not on this PC yet, and choose **Use This Language**: the window closes and reopens in it.
 - **Chat Messages** — what TwitchSentry writes in chat, in English, German, Spanish, French and Brazilian Portuguese. Picking one rewrites the [messages](#messages) on every Messages tab. A message you changed yourself keeps your wording: if there are any, a list shows each one beside the new text, and only the ones you tick are replaced. Everything starts out in English, so nothing in your chat changes until you pick a language here.
 
-Both are refreshed from GitHub in the background, and the window opens on the copy you already have if GitHub is unreachable. When a chat language is updated, the messages TwitchSentry wrote follow it; yours stay as they are.
+Both are kept current from GitHub every ten minutes, and the window opens on the copy you already have if GitHub is unreachable. When a chat language is updated, the messages TwitchSentry wrote follow it; yours stay as they are.
 
-Writing a translation is a matter of copying `Language/en.json` and replacing the values — each key is the exact English string from the window. The line `"__dateFormat"` at the top sets how the window writes dates in that language, `dd.MM.yyyy` in German for example: `/` and `:` stay as written, month names (`MMMM`) come in the language, and times keep their 24-hour form. Without it the window uses the language's usual date. A chat language works the same way from `Language/Chat/en.json`, whose keys are the English messages. Keep any `{user}`, `{count}` or `{duration}` placeholders spelled the same way; a `{pronoun:he|she|they}` takes the words of your language. Save it under a code that is not published and it will never be overwritten. To bring it to everyone, **Share With Others...** in the ☰ menu → *A complete translation file*, with *The settings window* or *Chat messages*: for a language TwitchSentry does not have yet, or to bring an existing one up to date. One text that reads badly is quicker as **Report...** → *A translation*, where *Where does the text show?* picks a chat message instead of a window text.
+Writing a translation is a matter of copying `Settings/Language/en.json` and replacing the values — each key is the exact English string from the window. The line `"__dateFormat"` at the top sets how the window writes dates in that language, `dd.MM.yyyy` in German for example: `/` and `:` stay as written, month names (`MMMM`) come in the language, and times keep their 24-hour form. Without it the window uses the language's usual date. A chat language works the same way from `Settings/Language/Chat/en.json`, whose keys are the English messages. Keep any `{user}`, `{count}` or `{duration}` placeholders spelled the same way; a `{pronoun:he|she|they}` takes the words of your language. Save it under a code that is not published and it will never be overwritten. To bring it to everyone, **Share With Others...** in the ☰ menu → *A complete translation file*, with *The settings window* or *Chat messages*: for a language TwitchSentry does not have yet, or to bring an existing one up to date. One text that reads badly is quicker as **Report...** → *A translation*, where *Where does the text show?* picks a chat message instead of a window text.
 
 ---
 
@@ -1372,7 +1402,9 @@ TwitchSentry/Settings/configs.json                   ← all module settings
 TwitchSentry/Settings/messages.json                  ← everything the bot says in chat
 TwitchSentry/Settings/Language/<code>.json           ← settings-window translations
 TwitchSentry/Settings/Language/Chat/<code>.json      ← chat message translations
-TwitchSentry/Settings/Profiles/<name>.json           ← exported policy profiles
+TwitchSentry/Settings/Profiles/<name>.json           ← your saved and imported profiles
+TwitchSentry/Settings/user-history.jsonl             ← the User History
+TwitchSentry/Settings/user-history.bak               ← entries moved aside by Reset Viewer...
 TwitchSentry/Machine Learning/spam.json              ← active keywords, phrases, patterns, TLDs
 TwitchSentry/Machine Learning/spam-suggestions.json  ← the Learner's pending suggestions
 TwitchSentry/Machine Learning/spam-feed-state.json   ← which spam feed entries were already handed over
@@ -1382,6 +1414,10 @@ TwitchSentry/Logs/action-log-<yyyy-MM-dd>.txt        ← earlier days, one file 
 TwitchSentry/Logs/spam-log.txt                       ← today's raw text the Learner mines from
 TwitchSentry/Logs/spam-log-<yyyy-MM-dd>.txt          ← earlier days, one file each
 TwitchSentry/Logs/clean-log.txt                      ← sampled normal chat
+TwitchSentry/Logs/followbot-blocks.txt               ← accounts Follow Wave Protection blocked
+TwitchSentry/Logs/silentbot-finds.txt                ← accounts Silent Bot Protection found
+TwitchSentry/Logs/viewbot-evidence.txt               ← the Viewbot Alarm's counts
+TwitchSentry/Logs/hateraid-evidence.txt              ← each lockdown's accounts and what they wrote
 TwitchSentry/Cache/stopwords.txt                     ← downloaded common-word list
 TwitchSentry/Cache/tld_cache.txt                     ← downloaded valid domain-ending list
 TwitchSentry/Cache/spam-feed.json                    ← the last downloaded spam feed
@@ -1389,6 +1425,10 @@ TwitchSentry/Cache/ota-manifest.json                 ← the feed's list of file
 TwitchSentry/Cache/home-banner.png                   ← the banner on Home
 TwitchSentry/Cache/TwitchSentry-Toast.ico            ← the icon Windows notifications carry
 TwitchSentry/Cache/webhook-threads.json              ← each module's thread in a Discord forum
+TwitchSentry/Cache/followers.txt                     ← your followers, read when Streamer.bot starts
+TwitchSentry/Cache/botlist-state.json                ← the bans the Shared Bot List placed here
+TwitchSentry/Cache/isds/                             ← the hate raid lists
+TwitchSentry/Dock/TwitchSentry-Dock.html             ← the OBS dock
 TwitchSentry/Backups/                                ← backups, unless Backup Folder points elsewhere
 ```
 

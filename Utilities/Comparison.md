@@ -13,7 +13,7 @@ Here it stands next to eleven other moderation tools that streamers commonly use
 
 | Tool | What it is | Runs where | Dependencies | Platforms | Cost |
 |---|---|---|---|---|---|
-| **TwitchSentry** | a moderation suite for Streamer.bot | locally in Streamer.bot (Windows) ¹ | Streamer.bot, SB's WebSocket server (optional: a VirusTotal API key, plus an IPQualityScore key) | Twitch | free |
+| **TwitchSentry** | a moderation suite for Streamer.bot | locally in Streamer.bot (Windows) ¹ | Streamer.bot (optional: its WebSocket server for the OBS dock, a VirusTotal API key, an IPQualityScore key) | Twitch | free |
 | **tawmae MODERATION TOOLS** | a toolkit for Streamer.bot, successor of MOD TOOLS | locally in Streamer.bot (Windows) ¹ | Streamer.bot, `TawmaeUI.dll`, SB's WebSocket server | Twitch | free |
 | **Moobot** | all-round chat bot | cloud | nothing; make its bot account a moderator | Twitch | free, paid tier |
 | **Fossabot** | all-round chat bot, common on large channels | cloud | nothing; make its bot account a moderator | Twitch, YouTube, Kick, X | free |
@@ -102,26 +102,26 @@ Columns: **TS** TwitchSentry · **taw** tawmae MODERATION TOOLS · **Moo** Moobo
 
 ## Where TwitchSentry falls short
 
-- **No protection while the PC is off.** Unless TwitchSentry runs on a server, nothing removes spam or blocks bots while your PC is off. Offline Protection can leave the chat in emote-only or sub-only mode when the stream ends, and those modes stay on after the PC is shut down. Cloud bots protect around the clock, offline chat included.
+- **No protection while the PC is off.** Unless TwitchSentry runs on a server, nothing removes spam or blocks bots while your PC is off. Offline Protection can leave the chat in emote-only, sub-only or Shield Mode when the stream ends, and those modes stay on after the PC is shut down. Cloud bots protect around the clock, offline chat included.
 - **No all-round features.** No timers, points, song requests or other fun features, so most channels probably run a second bot next to it for those.
-- **A smaller network.** TwitchSentry depends on its community: the Shared Bot List and the spam feed only know what TwitchSentry installs report, and that is far fewer channels than Sery_Bot, WizeBot, Fossabot or Moobot see every day.
+- **A smaller network.** TwitchSentry depends on its community: the Shared Bot List only knows what TwitchSentry installs report and the spam feed what streamers share, and that is far fewer channels than Sery_Bot, WizeBot, Fossabot or Moobot see every day.
 - **A one-person project built with heavy AI help.** AI-written code tends to contain mistakes, and even with extensive testing some can slip through.
 
 ## Where TwitchSentry leads
 
 - **It recognises spam by how it is built, not just by a word list**, so it keeps catching spam even when the wording changes from one wave to the next.
-- **The Spam Learner learns from what was removed** and reads spam lists that arrive through a community feed.
-- **Bots are shared between channels.** The Shared Bot List bans accounts that at least two channels reported, and only the account leaves the PC, never a chat message or the channel.
+- **The Spam Learner learns from what was removed**, and new spam wording and detection patterns arrive through a community feed every ten minutes.
+- **Bots are shared between channels.** The Shared Bot List bans accounts that at least two independent sources reported, two channels or one channel and a public ban list, and only the account leaves the PC, never a chat message or the channel.
 - **Lurking bots are found too.** Silent Bot Protection looks up silent accounts in the viewer list that have a bot wave's shape, which Sery_Bot leaves to the streamer.
 - **Bot waves give themselves away.** When brand-new accounts send people to the same address, or accounts that are not regulars here post the very same words, that alone decides, however each message is worded. A single account cycling through a list of lines is caught too.
 - **Viewbots leave a record.** When the viewer count jumps without anybody new in chat and no raid explains it, you get an alert, a stream marker and every count in a log for a report to Twitch.
 - **Hate raids lock themselves down.** Hate Raid Protection switches Shield Mode on, clears the chat and can ban the whole wave as one `!tsundo` entry, then lifts itself after a quiet spell.
 - **Links can be checked for malware**, as an option, with VirusTotal and IPQualityScore.
-- **Code aimed at overlays and TTS can be stopped**, also as an option: HTML and script tags, TTS tags and shell commands are caught before a chat overlay or an action passes them on.
-- **It answers AutoMod's queue and acts on ban evasion.** Unban requests arrive in Discord with the account's history from the logs beside them.
+- **Code aimed at overlays and TTS is stopped**: HTML and script tags, TTS tags, shell commands and template tricks are caught before a chat overlay or an action passes them on.
+- **It answers AutoMod's queue and acts on ban evasion.** Unban requests arrive in your notifications with the account's history from the logs beside them.
 - **It builds on Twitch's own warning system**, with escalation steps such as a three-strikes rule that ends in a restriction, a timeout or a ban.
 - **Every timeout, ban and restriction can be taken back** with `!tsundo`, whole nukes included.
-- **Around it:** a handy test mode, alerts through Discord, Stoat, GameVox, ntfy or Windows notifications, shareable profiles, backup, restore and profile import, with no extra bot account and no external .dll needed.
+- **Around it:** a test mode, alerts through Discord, Stoat, GameVox, ntfy or Windows notifications, shareable profiles, backup, restore and profile import, with no extra bot account and no external .dll needed.
 - **Streamer.bot Deck, Elgato Stream Deck and OBS dock support** to switch profiles, modules, exemptions and test mode, arm Raid or Follow Wave Protection, start a hate raid lockdown or take the last action back.
 - **Chat can vote.** Viewers can get a rule breaker timed out or banned together, with every viewer counted once.
 
