@@ -27,7 +27,7 @@ the GitHub and Twitch keys live only in this Worker's secrets.
   lists for `botwave` (`EXTERNAL_LISTS` in `src/rules.js`). Whitelisted, greylisted and unbanned accounts, and accounts
   removed on request, are never confirmed that way, and an external entry alone lists nobody. The repository's tree is
   read every 30 minutes through the GitHub API, then one changed file per pass.
-- Twitch decides who may be listed at all: partners, affiliates, staff and well-known service bots never are.
+- Partners, affiliates and staff (as Twitch reports them), well-known service bots and the maintainer's test account are never listed.
   Accounts are checked again weekly, so renames follow and deleted accounts leave.
 - **A removal is final for its reporters.** The installations that reported a removed account are never counted
   for it again, and it needs three fresh networks to return.
