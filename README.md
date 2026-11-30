@@ -4,7 +4,7 @@ Twitch accounts that [TwitchSentry](https://github.com/aaskjer/TwitchSentry) ins
 
 | List | What put an account there |
 |---|---|
-| `spam.json` / `spam.txt` | Spam Filter: a decisive hit (known spam domain, spam keyword, conversation scam, ...) |
+| `spam.json` / `spam.txt` | Spam Scoring: a decisive hit (known spam domain, spam keyword, conversation scam, ...) or a bot wave of new accounts sharing one address or the same words |
 | `lurkbots.json` / `lurkbots.txt` | Silent Bot Protection: a bot-shaped name created on a known bot day, or with others the same day |
 | `botwaves.json` / `botwaves.txt` | Follow Wave Protection follow waves, Raid Protection spam swarms and Hate Raid Protection waves |
 
@@ -19,9 +19,9 @@ not counted for it again.
 
 ## Reading the lists
 
-- `*.txt`: one login per line, only accounts at least **2 independent sources (channels, or a channel and the second witness below)** reported.
+- `*.txt`: one login per line, only accounts at least **2 independent sources** reported (each a channel, or the second witness below).
   This is the list to import into a ban tool.
-- `*.json`: every listed account, with `reports` (independent sources (channels, or a channel and the second witness below)), `first`/`last` report day
+- `*.json`: every listed account, with `reports` (independent sources), `first`/`last` report day
   and `reasons`. One report is enough to appear here; TwitchSentry only bans from `banFrom` reports.
   Twitch ids are stable, logins are refreshed when an account renames.
 - `index.json`: the current `version` and counts. Poll this file; the others only change with it.
@@ -46,4 +46,4 @@ never put an account here by themselves: every account on this branch was found 
 | `lurkbots` | `viewer_bot_list.txt` |
 | `botwaves` | `follower_bot_list.txt`, `hate_troll_list_0_g.txt`, `hate_troll_list_h_m.txt`, `hate_troll_list_n_z.txt` |
 
-An account on `whitelisted_bots.txt`, `greylisted_bots.txt`, `unban_list` is never confirmed that way, nor is one removed on request.
+An account on `whitelisted_bots.txt`, `greylisted_bots.txt` or `unban_list` is never confirmed that way, nor is one removed on request.
