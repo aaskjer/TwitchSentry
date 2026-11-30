@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 47,
+ "version": 48,
  "since": 39,
  "changes": [
   {
@@ -73,6 +73,15 @@
    "category": "spam",
    "id": "1612593019",
    "login": "staiddummymuevahzo3eh",
+   "reports": 1
+  },
+  {
+   "v": 48,
+   "at": "2026-11-30T17:10:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076699866",
+   "login": "wykcz71",
    "reports": 1
   }
  ]
