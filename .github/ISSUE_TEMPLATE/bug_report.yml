@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **The settings window fills most of this in for you.** ☰ → *Report...* opens
-        GitHub with the summary, the description, the label and the setup block already typed in.
+        GitHub with the summary, the part it is about, the description and the setup block already typed in.
         Nothing is sent from the window - you still read it over here and press Submit yourself.
 
   - type: dropdown

@@ -1,0 +1,35 @@
+# Labels a bug or idea ticket with the part of TwitchSentry it names (.github/scripts/ticket_labels.py).
+# The forms apply bug or enhancement themselves; the part is the answer to their dropdown, which a form
+# cannot turn into a label. A blank issue from an older settings window gets both labels here.
+#
+# Anyone with a GitHub account can open these tickets, so everything in one is untrusted. The script reads
+# the ticket from the event file itself; nothing from the ticket is ever written into a command on this page.
+
+name: Ticket labels
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ticket-labels-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  labels:
+    if: github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Label the ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ticket_labels.py
