@@ -1,7 +1,7 @@
-# blank_issues_enabled must stay true. TwitchSentry's settings window opens
-# /issues/new?title=...&body=...&labels=... directly, with everything already filled in; with blank
+# blank_issues_enabled stays true while installs up to v4.1.0-beta.3 are around. Their settings window
+# opens /issues/new?title=...&body=...&labels=... directly, with everything already filled in; with blank
 # issues switched off GitHub redirects that to the template chooser and drops every parameter, so
-# the ticket arrives empty and the reporter has to type it all again.
+# the ticket arrives empty and the reporter has to type it all again. Later versions open the forms.
 blank_issues_enabled: true
 contact_links:
   - name: Questions and setup help

@@ -9,10 +9,12 @@ These are **issue forms** (`.yml`), not the older Markdown templates. Keep it th
 order. `tools/check-compile.ps1` fails if the two ever drift, because a reporter coming from the
 window and one coming from here have to be able to pick the same answer.
 
-## Labels these expect to exist
+## Labels
 
-The window sends the area along as a label, and **GitHub silently drops a label the repository does
-not have**. Create these, or the area survives only as the `**Area:**` line in the body:
+`bug` and `enhancement` come from the forms themselves, for everybody. The area is the answer to the
+dropdown, which a form cannot turn into a label: `.github/workflows/ticket-labels.yml` does, through
+`.github/scripts/ticket_labels.py`. Its `AREAS` is the window's list, held level by
+`tools/check-compile.ps1`, and a label the repository lacks is created on the way:
 
 - `message-filter` - Message Filter
 - `spam` - Spam Scoring and Learner
@@ -35,16 +37,18 @@ not have**. Create these, or the area survives only as the `**Area:**` line in t
 - `settings-window` - The settings window
 - `translations` - A translation
 
-`Not sure` sends no area label. `bug` and `enhancement` are GitHub's own and already there. The
-workflows route on `share: spam list`, `share: profile`, `share: translation`, `share: language` and
-`botlist: removal`, which the forms apply themselves; without them a submission or a removal request is
-never picked up.
+`Not sure` gets no area label. An edit moves the label only when the answer changed, so one set or
+taken off by hand stays as it is. The other workflows route on `share: spam list`, `share: profile`,
+`share: translation`, `share: language` and `botlist: removal`, which the forms apply themselves; without
+them a submission or a removal request is never picked up, and `ticket_labels.py` leaves those tickets alone.
 
-## Do not switch blank issues off
+## Do not switch blank issues off yet
 
-`config.yml` keeps `blank_issues_enabled: true` on purpose. The settings window opens
-`/issues/new?title=…&body=…&labels=…` with everything typed in; with blank issues off, GitHub
-redirects to the chooser and throws all of it away.
+The settings window opens the forms (`/issues/new?template=bug_report.yml&area=…&what-happened=…&setup=…`).
+Installs up to v4.1.0-beta.3 open `/issues/new?title=…&body=…&labels=…` instead; with blank issues off,
+GitHub redirects that to the chooser and throws all of it away, so `config.yml` keeps
+`blank_issues_enabled: true` while such installs are around. Their tickets start with an `**Area:**` line,
+from which `ticket_labels.py` sets both the area and `bug` or `enhancement`.
 
 ## The share forms
 
@@ -57,9 +61,8 @@ forms that ask it (`id: area`) to the window's list.
 
 - **Their labels are what the workflow routes on:** `share: spam list`, `share: profile`,
   `share: translation`, `share: language`. A form applies its own labels for everybody. The `labels=`
-  query parameter does not: GitHub ignores it for anyone without permission to label issues, so the area
-  labels the ticket window sends only ever arrive on tickets opened by the repository's owner or
-  collaborators.
+  query parameter does not: GitHub ignores it for anyone without permission to label issues, which is
+  why the ticket window opens the forms and the area label is set by a workflow.
 - **The field labels are what the script reads.** Rename one and `.github/scripts/test_submission.py`
   fails until `FIELDS` in `submission.py` says the same.
 - **A translation or language ticket names its language by code.** The window prefills the title
