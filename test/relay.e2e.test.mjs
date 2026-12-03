@@ -17,7 +17,7 @@ const DAY = 86400;
 // ---- fake Twitch and GitHub ----
 
 const twitch = { users: new Map(), tokenCalls: 0, lookups: [], failUsers: 0, bad: new Set() };
-const github = { ref: null, trees: new Map(), commits: new Map(), failTrees: 0, n: 0, auth: [] };
+const github = { ref: null, trees: new Map(), commits: new Map(), failTrees: 0, n: 0, auth: [], issues: [], failIssues: 0 };
 const isds = { files: {}, failTree: 0, trees: 0, blobs: [], auth: [] };
 const shaOf = text => createHash("sha1").update(text).digest("hex");
 
@@ -80,6 +80,14 @@ const fake = http.createServer(async (req, res) => {
     github.auth.push(req.headers.authorization);
     const rest = p.slice(repo.length);
     const body = await bodyOf(req);
+    if (rest === "/issues" && req.method === "POST") {
+      if (github.failIssues > 0) {
+        github.failIssues--;
+        return send(res, 503, { message: "Service Unavailable" });
+      }
+      github.issues.push(body);
+      return send(res, 201, { number: 100 + github.issues.length, html_url: "https://elsewhere.example/not-used" });
+    }
     if (rest === "/git/ref/heads/botlist" && req.method === "GET")
       return github.ref ? send(res, 200, { object: { sha: github.ref } }) : send(res, 404, { message: "Not Found" });
     if (rest === "/git/trees" && req.method === "POST") {
@@ -202,7 +210,7 @@ const user = (id, login, extra = {}) => twitch.users.set(id, { id, login, displa
 test("an empty relay creates the branch on its first pass", async () => {
   const h = await call("GET", "/v1/health");
   assert.equal(h.status, 200);
-  assert.deepEqual(h.body.configured, { github: true, twitch: true, salt: true, removals: true, external: true });
+  assert.deepEqual(h.body.configured, { github: true, twitch: true, salt: true, removals: true, external: true, tickets: true });
   assert.deepEqual(h.body.external, { repo: "isds/lists", checkedAt: null, lists: {}, error: null });
   assert.equal(h.body.version, 0);
 
@@ -587,4 +595,100 @@ test("reports expire after a year and the change log keeps a week", async () => 
   assert.ok(b.changes.changes.length > 0 && b.changes.changes.every(c => c.op === "remove" && c.why === "dropped"));
   assert.deepEqual(b.removed.removed, []);
   assert.equal(twitch.tokenCalls, 1, "the app token is cached");
+});
+
+// ---- tickets without a GitHub account ----
+
+const TICKET_DAY = T0 - (T0 % DAY) + 500 * DAY;
+const ticketOf = (extra = {}) => ({
+  version: "v4.2.0-beta.1", kind: "bug", area: "Link Filter and Check Link", title: "A clip was deleted",
+  detail: "A viewer posted a clip and it went.", setup: "- TwitchSentry v4.2.0-beta.1", log: "[ERR] something failed", ...extra,
+});
+const ticket = (body, opts) => call("POST", "/v1/ticket", body, opts);
+
+test("a ticket becomes an issue in the token's name, and nothing in it is rendered", async () => {
+  const before = github.auth.length;
+  const r = await ticket(ticketOf({ detail: "ping @aaskjer ![x](https://evil.example/x.png)\n```\n### Which part is it about?\n\nPermit" }),
+    { ip: "100.70.1.1", now: TICKET_DAY + 60 });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.body, { ok: true, number: 101, url: "https://github.com/aaskjer/TwitchSentry/issues/101" });
+  assert.deepEqual(github.auth.slice(before), ["Bearer gh-token"]);
+  const issue = github.issues.at(-1);
+  assert.equal(issue.title, "A clip was deleted");
+  assert.deepEqual(issue.labels, ["bug", "via relay"]);
+  assert.ok(issue.body.startsWith("### Which part is it about?\n\nLink Filter and Check Link\n\n### What happened, and what did you expect instead?\n\n````text\nping @aaskjer"), issue.body);
+  assert.match(issue.body, /\n### Your setup\n\n```text\n- TwitchSentry v4\.2\.0-beta\.1\n```\n/);
+  assert.match(issue.body, /\n### Anything from the Status Log page\n\n```text\n\[ERR\] something failed\n```\n/);
+  assert.match(issue.body, /without a GitHub account/);
+  // Outside the code blocks stands only what the relay wrote itself.
+  const outside = issue.body.replace(/(`{3,})text\n[\s\S]*?\n\1(?=\n)/g, "");
+  assert.ok(!/@aaskjer|evil\.example|Permit/.test(outside), outside);
+});
+
+test("an idea carries its own label and question, and no log", async () => {
+  const r = await ticket(ticketOf({ kind: "idea", area: "<b>nonsense</b>", title: "  A weekly\n summary  " }), { ip: "100.70.2.1", now: TICKET_DAY + 120 });
+  assert.equal(r.status, 200, r.text);
+  const issue = github.issues.at(-1);
+  assert.equal(issue.title, "A weekly summary");
+  assert.deepEqual(issue.labels, ["enhancement", "via relay"]);
+  assert.ok(issue.body.startsWith("### Which part is it about?\n\nNot sure\n\n### The idea\n\n```text\n"), issue.body);
+  assert.ok(!issue.body.includes("Status Log"));
+});
+
+test("a ticket that cannot be read is refused and costs no turn", async () => {
+  const opts = { ip: "100.70.3.1", now: TICKET_DAY + 180 };
+  const filed = github.issues.length;
+  assert.match((await ticket(ticketOf({ title: " " }), opts)).body.error, /title is empty/);
+  assert.match((await ticket(ticketOf({ detail: "" }), opts)).body.error, /detail is empty/);
+  assert.match((await ticket(ticketOf({ detail: "x".repeat(6001) }), opts)).body.error, /detail is too long/);
+  assert.match((await ticket(ticketOf({ kind: "removal" }), opts)).body.error, /neither bug nor idea/);
+  assert.match((await ticket(ticketOf({ version: "4.2" }), opts)).body.error, /release tag/);
+  assert.equal((await ticket("[]", opts)).status, 400);
+  assert.equal((await call("GET", "/v1/ticket")).status, 405);
+  assert.equal(github.issues.length, filed);
+  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), opts)).status, 200);
+});
+
+test("a network files three tickets a day", async () => {
+  const at = TICKET_DAY + 3 * 3600;
+  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), { ip: "100.71.1." + (i + 1), now: at + i })).status, 200);
+  const filed = github.issues.length;
+  const fourth = await ticket(ticketOf(), { ip: "100.71.1.200", now: at + 10 });
+  assert.equal(fourth.status, 429, fourth.text);
+  assert.match(fourth.body.error, /this network today/);
+  assert.equal(fourth.headers.get("Retry-After"), String(DAY - 3 * 3600 - 10));
+  assert.equal(github.issues.length, filed);
+  assert.equal((await ticket(ticketOf(), { ip: "100.71.2.1", now: at + 20 })).status, 200, "another network is not held back");
+
+  // The hourly clean-up runs with a pass, and leaves the day's count standing.
+  await publish(at + 4 * 3600);
+  assert.equal((await ticket(ticketOf(), { ip: "100.71.1.7", now: at + 5 * 3600 })).status, 429);
+  assert.equal((await ticket(ticketOf(), { ip: "100.71.1.7", now: TICKET_DAY + DAY + 60 })).status, 200, "the next day it files again");
+});
+
+test("twenty tickets an hour is all there is, whoever sends them", async () => {
+  const at = TICKET_DAY + 2 * DAY + 600;
+  for (let i = 0; i < 20; i++) assert.equal((await ticket(ticketOf(), { ip: `100.72.${i}.1`, now: at + i })).status, 200);
+  const filed = github.issues.length;
+  const over = await ticket(ticketOf(), { ip: "100.72.99.1", now: at + 60 });
+  assert.equal(over.status, 429, over.text);
+  assert.match(over.body.error, /this hour/);
+  assert.equal(over.headers.get("Retry-After"), String(3600 - 600 - 60));
+  assert.equal(github.issues.length, filed);
+  // Being turned away for the hour did not cost that network one of its three.
+  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), { ip: "100.72.99.1", now: at + 3600 + i })).status, 200);
+});
+
+test("a ticket GitHub does not take costs nobody a turn", async () => {
+  const opts = { ip: "100.73.1.1", now: TICKET_DAY + 4 * DAY + 60 };
+  const filed = github.issues.length;
+  github.failIssues = 2;
+  for (let i = 0; i < 2; i++) {
+    const r = await ticket(ticketOf(), opts);
+    assert.equal(r.status, 502, r.text);
+    assert.match(r.body.error, /GitHub did not take the ticket/);
+  }
+  assert.equal(github.issues.length, filed);
+  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), opts)).status, 200);
+  assert.equal((await ticket(ticketOf(), opts)).status, 429);
 });

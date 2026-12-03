@@ -1,5 +1,6 @@
 // Writes the whole bot list branch as one commit: tree with inline contents, commit, ref.
-// Three content-creating requests per publish keeps far under GitHub's 80 per minute and 500 per hour.
+// Three content-creating requests per publish keeps far under GitHub's 80 per minute and 500 per hour,
+// with the 20 tickets an hour may bring on top.
 
 function api(env) {
   return (env.GITHUB_API || "https://api.github.com") + "/repos/" + env.GITHUB_REPO;
@@ -26,6 +27,13 @@ async function call(env, method, path, body) {
 function failure(step, r) {
   const said = r.data && r.data.message ? r.data.message : r.text.slice(0, 200);
   return new Error(`GitHub refused ${step} (${r.status}): ${said}`);
+}
+
+// A ticket for whoever has no GitHub account, filed in the token's name.
+export async function createIssue(env, { title, body, labels }) {
+  const r = await call(env, "POST", "/issues", { title, body, labels });
+  if (r.status !== 201 || !r.data || !Number.isInteger(r.data.number)) return { error: failure("the ticket", r).message };
+  return { number: r.data.number, url: `https://github.com/${env.GITHUB_REPO}/issues/${r.data.number}` };
 }
 
 export async function commitFiles(env, files, message) {
