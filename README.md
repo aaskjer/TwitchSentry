@@ -12,7 +12,7 @@ the GitHub and Twitch keys live only in this Worker's secrets.
 | `POST /v1/report` | installations | `{install, version, reports: [{category, id, login, reason}]}`, up to 50 |
 | `POST /v1/retract` | installations | `{install, version, retract: [{id, category?}]}`: an action the streamer undid |
 | `POST /v1/remove` | the removal workflow | `{names, issue, by}` with `Authorization: Bearer <REMOVAL_KEY>`; written to the branch before it answers |
-| `POST /v1/ticket` | settings windows | `{version, kind, area, title, detail, setup?, log?}`: a bug or an idea from somebody without a GitHub account, filed as an issue |
+| `POST /v1/ticket` | settings windows | `{install, version, kind, area, title, detail, setup?, log?}`: a bug or an idea from somebody without a GitHub account, filed as an issue |
 | `GET /v1/health` | anyone | version, last commit, counts, which secrets are set, the second witness's files and errors |
 
 `category` is `spam`, `lurkbot` or `botwave`; `install` is a random version 4 UUID an installation keeps.
@@ -33,9 +33,13 @@ label `via relay`. It answers `{ok, number, url}`.
   characters, zero-width characters and the marks that reorder text are taken out.
 - `kind` is `bug` or `idea`. `area` is a name of letters and spaces, else it becomes `Not sure`. A title holds 250
   characters, a description 6000, a log 4000, a setup 3000; more is refused, nothing is cut here.
-- **Three tickets per network and UTC day, twenty per hour for everybody.** A ticket that cannot be read, one
-  turned away for the hour and one GitHub did not take cost nobody a turn.
-- Nothing of a ticket is stored in D1, only the counters of the limits, under the network's salted hash.
+- **Ten tickets per installation and UTC day, twenty per hour for everybody.** A ticket carries `install`, the
+  random id the installation also reports bots under. An installation names itself, so a network files twenty a
+  day at most, whatever ids come from it. A ticket that cannot be read, one turned away for the hour and one
+  GitHub did not take cost nobody a turn.
+- Nothing of a ticket is stored in D1, only the counters of the limits, under salted hashes of the network and of
+  the installation. The installation's hash is made apart from the bot list's, so it matches nothing kept about
+  reports, and the id never reaches the issue.
 - Removals from the bot list and translations never come this way: a workflow acts on those, so they need the
   GitHub form and the account behind it.
 - The variable `TICKETS_OFF = "1"` (dashboard, no deploy needed) switches the route off, as does taking the secret

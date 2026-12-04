@@ -600,15 +600,17 @@ test("reports expire after a year and the change log keeps a week", async () => 
 // ---- tickets without a GitHub account ----
 
 const TICKET_DAY = T0 - (T0 % DAY) + 500 * DAY;
+// Each ticket comes from an installation of its own unless a test names one.
 const ticketOf = (extra = {}) => ({
-  version: "v4.2.0-beta.1", kind: "bug", area: "Link Filter and Check Link", title: "A clip was deleted",
+  version: "v4.2.0-beta.1", install: randomUUID(), kind: "bug", area: "Link Filter and Check Link", title: "A clip was deleted",
   detail: "A viewer posted a clip and it went.", setup: "- TwitchSentry v4.2.0-beta.1", log: "[ERR] something failed", ...extra,
 });
 const ticket = (body, opts) => call("POST", "/v1/ticket", body, opts);
 
 test("a ticket becomes an issue with the tickets' own token, and nothing in it is rendered", async () => {
   const before = github.auth.length;
-  const r = await ticket(ticketOf({ detail: "ping @aaskjer ![x](https://evil.example/x.png)\n```\n### Which part is it about?\n\nPermit" }),
+  const from = randomUUID();
+  const r = await ticket(ticketOf({ install: from, detail: "ping @aaskjer ![x](https://evil.example/x.png)\n```\n### Which part is it about?\n\nPermit" }),
     { ip: "100.70.1.1", now: TICKET_DAY + 60 });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.body, { ok: true, number: 101, url: "https://github.com/aaskjer/TwitchSentry/issues/101" });
@@ -620,6 +622,7 @@ test("a ticket becomes an issue with the tickets' own token, and nothing in it i
   assert.match(issue.body, /\n### Your setup\n\n```text\n- TwitchSentry v4\.2\.0-beta\.1\n```\n/);
   assert.match(issue.body, /\n### Anything from the Status Log page\n\n```text\n\[ERR\] something failed\n```\n/);
   assert.match(issue.body, /without a GitHub account/);
+  assert.ok(!JSON.stringify(issue).includes(from), "the installation's id stays with the relay");
   // Outside the code blocks stands only what the relay wrote itself.
   const outside = issue.body.replace(/(`{3,})text\n[\s\S]*?\n\1(?=\n)/g, "");
   assert.ok(!/@aaskjer|evil\.example|Permit/.test(outside), outside);
@@ -637,58 +640,78 @@ test("an idea carries its own label and question, and no log", async () => {
 
 test("a ticket that cannot be read is refused and costs no turn", async () => {
   const opts = { ip: "100.70.3.1", now: TICKET_DAY + 180 };
+  const install = randomUUID();
   const filed = github.issues.length;
-  assert.match((await ticket(ticketOf({ title: " " }), opts)).body.error, /title is empty/);
-  assert.match((await ticket(ticketOf({ detail: "" }), opts)).body.error, /detail is empty/);
-  assert.match((await ticket(ticketOf({ detail: "x".repeat(6001) }), opts)).body.error, /detail is too long/);
-  assert.match((await ticket(ticketOf({ kind: "removal" }), opts)).body.error, /neither bug nor idea/);
-  assert.match((await ticket(ticketOf({ version: "4.2" }), opts)).body.error, /release tag/);
+  assert.match((await ticket(ticketOf({ install, title: " " }), opts)).body.error, /title is empty/);
+  assert.match((await ticket(ticketOf({ install, detail: "" }), opts)).body.error, /detail is empty/);
+  assert.match((await ticket(ticketOf({ install, detail: "x".repeat(6001) }), opts)).body.error, /detail is too long/);
+  assert.match((await ticket(ticketOf({ install, kind: "removal" }), opts)).body.error, /neither bug nor idea/);
+  assert.match((await ticket(ticketOf({ install, version: "4.2" }), opts)).body.error, /release tag/);
+  assert.match((await ticket(ticketOf({ install: "me" }), opts)).body.error, /version 4 UUID/);
+  assert.match((await ticket(ticketOf({ install: undefined }), opts)).body.error, /version 4 UUID/);
   assert.equal((await ticket("[]", opts)).status, 400);
   assert.equal((await call("GET", "/v1/ticket")).status, 405);
   assert.equal(github.issues.length, filed);
-  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), opts)).status, 200);
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), opts)).status, 200);
 });
 
-test("a network files three tickets a day", async () => {
+test("an installation files ten tickets a day, from whatever network", async () => {
   const at = TICKET_DAY + 3 * 3600;
-  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), { ip: "100.71.1." + (i + 1), now: at + i })).status, 200);
+  const install = randomUUID();
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ip: `100.71.${i}.1`, now: at + i })).status, 200);
   const filed = github.issues.length;
-  const fourth = await ticket(ticketOf(), { ip: "100.71.1.200", now: at + 10 });
-  assert.equal(fourth.status, 429, fourth.text);
-  assert.match(fourth.body.error, /this network today/);
-  assert.equal(fourth.headers.get("Retry-After"), String(DAY - 3 * 3600 - 10));
+  const eleventh = await ticket(ticketOf({ install: install.toUpperCase() }), { ip: "100.71.200.1", now: at + 10 });
+  assert.equal(eleventh.status, 429, eleventh.text);
+  assert.match(eleventh.body.error, /this installation today/);
+  assert.equal(eleventh.headers.get("Retry-After"), String(DAY - 3 * 3600 - 10));
   assert.equal(github.issues.length, filed);
-  assert.equal((await ticket(ticketOf(), { ip: "100.71.2.1", now: at + 20 })).status, 200, "another network is not held back");
+  assert.equal((await ticket(ticketOf(), { ip: "100.71.200.1", now: at + 20 })).status, 200, "another installation is not held back");
 
   // The hourly clean-up runs with a pass, and leaves the day's count standing.
   await publish(at + 4 * 3600);
-  assert.equal((await ticket(ticketOf(), { ip: "100.71.1.7", now: at + 5 * 3600 })).status, 429);
-  assert.equal((await ticket(ticketOf(), { ip: "100.71.1.7", now: TICKET_DAY + DAY + 60 })).status, 200, "the next day it files again");
+  assert.equal((await ticket(ticketOf({ install }), { ip: "100.71.201.1", now: at + 5 * 3600 })).status, 429);
+  assert.equal((await ticket(ticketOf({ install }), { ip: "100.71.201.1", now: TICKET_DAY + DAY + 60 })).status, 200, "the next day it files again");
+});
+
+test("a network files twenty tickets a day, whatever ids it makes up", async () => {
+  const at = TICKET_DAY + 6 * DAY + 60;
+  // Two hours, so the hour everybody shares is not what stops it.
+  for (let i = 0; i < 20; i++)
+    assert.equal((await ticket(ticketOf(), { ip: "100.74.1." + (i + 1), now: at + (i < 10 ? 0 : 3600) + i })).status, 200);
+  const filed = github.issues.length;
+  const over = await ticket(ticketOf(), { ip: "100.74.1.200", now: at + 2 * 3600 });
+  assert.equal(over.status, 429, over.text);
+  assert.match(over.body.error, /this network today/);
+  assert.equal(over.headers.get("Retry-After"), String(DAY - 2 * 3600 - 60));
+  assert.equal(github.issues.length, filed);
+  assert.equal((await ticket(ticketOf(), { ip: "100.74.2.1", now: at + 2 * 3600 })).status, 200, "another network is not held back");
 });
 
 test("twenty tickets an hour is all there is, whoever sends them", async () => {
   const at = TICKET_DAY + 2 * DAY + 600;
   for (let i = 0; i < 20; i++) assert.equal((await ticket(ticketOf(), { ip: `100.72.${i}.1`, now: at + i })).status, 200);
   const filed = github.issues.length;
-  const over = await ticket(ticketOf(), { ip: "100.72.99.1", now: at + 60 });
+  const install = randomUUID();
+  const over = await ticket(ticketOf({ install }), { ip: "100.72.99.1", now: at + 60 });
   assert.equal(over.status, 429, over.text);
   assert.match(over.body.error, /this hour/);
   assert.equal(over.headers.get("Retry-After"), String(3600 - 600 - 60));
   assert.equal(github.issues.length, filed);
-  // Being turned away for the hour did not cost that network one of its three.
-  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), { ip: "100.72.99.1", now: at + 3600 + i })).status, 200);
+  // Being turned away for the hour did not cost that installation one of its ten.
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ip: "100.72.99.1", now: at + 3600 + i })).status, 200);
 });
 
 test("a ticket GitHub does not take costs nobody a turn", async () => {
   const opts = { ip: "100.73.1.1", now: TICKET_DAY + 4 * DAY + 60 };
+  const install = randomUUID();
   const filed = github.issues.length;
   github.failIssues = 2;
   for (let i = 0; i < 2; i++) {
-    const r = await ticket(ticketOf(), opts);
+    const r = await ticket(ticketOf({ install }), opts);
     assert.equal(r.status, 502, r.text);
     assert.match(r.body.error, /GitHub did not take the ticket/);
   }
   assert.equal(github.issues.length, filed);
-  for (let i = 0; i < 3; i++) assert.equal((await ticket(ticketOf(), opts)).status, 200);
-  assert.equal((await ticket(ticketOf(), opts)).status, 429);
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), opts)).status, 200);
+  assert.equal((await ticket(ticketOf({ install }), opts)).status, 429);
 });

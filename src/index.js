@@ -112,12 +112,19 @@ async function ticket(env, request) {
   const parsed = parseTicket(read.body);
   if (parsed.error) return refuse(400, parsed.error);
 
-  // The network's own count comes first: one over its limit never uses up the hour everybody shares.
+  // The network's count comes first, then the installation's: one over its limit never uses up what others share.
+  // The installation is hashed apart from the bot list's, so a day's count matches nothing kept about reports.
   const netKey = "tkt:" + who.netKey;
+  const installKey = "tkt:i:" + await hashKey(env.HASH_SALT, "ticket", parsed.install);
   if (await store.spendDay(env.DB, netKey, now, 1) > TICKET_LIMITS.perNetworkPerDay)
     return refuse(429, "too many tickets from this network today", untilNextDay(now));
+  if (await store.spendDay(env.DB, installKey, now, 1) > TICKET_LIMITS.perInstallPerDay) {
+    await store.spendDay(env.DB, netKey, now, -1);
+    return refuse(429, "too many tickets from this installation today", untilNextDay(now));
+  }
   if (await store.spend(env.DB, "tkt:all", now, 1) > TICKET_LIMITS.perHour) {
     await store.spendDay(env.DB, netKey, now, -1);
+    await store.spendDay(env.DB, installKey, now, -1);
     return refuse(429, "too many tickets this hour", untilNextHour(now));
   }
 
@@ -130,6 +137,7 @@ async function ticket(env, request) {
   if (made.error) {
     // A ticket GitHub did not take costs nobody a turn.
     await store.spendDay(env.DB, netKey, now, -1);
+    await store.spendDay(env.DB, installKey, now, -1);
     await store.spend(env.DB, "tkt:all", now, -1);
     console.warn("ticket:", made.error);
     return refuse(502, "GitHub did not take the ticket; try again later");

@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTicket, issueOf, wrap, fenced, ticketsConfigured, TICKET_LIMITS, VIA_LABEL } from "../src/tickets.js";
 
-const base = { version: "v4.2.0", kind: "bug", area: "Permit", title: "Permit ends early", detail: "It ended after a minute.", setup: "- setup", log: "a line" };
+const INSTALL = "3f2a9c1e-8b47-4d05-9a6e-51c0f7d2b8a4";
+const base = { version: "v4.2.0", install: INSTALL, kind: "bug", area: "Permit", title: "Permit ends early", detail: "It ended after a minute.", setup: "- setup", log: "a line" };
 
 test("tickets need a token of their own", () => {
   const repo = { GITHUB_REPO: "aaskjer/TwitchSentry" };
@@ -20,6 +21,15 @@ test("a ticket is read into plain text", () => {
   assert.equal(t.title, "Permit ends early");
   assert.equal(t.detail, "one\ntwo\n\n\nthree", "line ends unified, what cannot be seen removed, a gap never longer than two empty lines");
   assert.deepEqual([t.kind, t.area, t.log, t.setup, t.version], ["bug", "Permit", "a line", "- setup", "v4.2.0"]);
+  assert.equal(parseTicket({ ...base, install: INSTALL.toUpperCase() }).install, INSTALL, "an installation is one whatever case its id comes in");
+});
+
+test("the installation's id counts its tickets and never reaches the issue", () => {
+  for (const install of [undefined, "", 7, "someone", INSTALL.replace("-4d05-", "-1d05-"), INSTALL + "0", " " + INSTALL])
+    assert.match(parseTicket({ ...base, install }).error, /version 4 UUID/, String(install));
+  const issue = issueOf(parseTicket(base));
+  assert.ok(!JSON.stringify(issue).includes(INSTALL));
+  assert.ok(TICKET_LIMITS.perInstallPerDay <= TICKET_LIMITS.perNetworkPerDay, "a made-up id never buys more than the network's day");
 });
 
 test("what a ticket needs is asked for, and its size is bounded", () => {
