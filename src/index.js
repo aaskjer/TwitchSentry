@@ -2,7 +2,7 @@
 // It also files the tickets of whoever has no GitHub account.
 
 import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual } from "./rules.js";
-import { TICKET_LIMITS, parseTicket, issueOf } from "./tickets.js";
+import { TICKET_LIMITS, parseTicket, issueOf, ticketsConfigured } from "./tickets.js";
 import * as store from "./store.js";
 import { publish } from "./publish.js";
 import { createIssue } from "./github.js";
@@ -46,10 +46,6 @@ function untilNextHour(now) {
 
 function untilNextDay(now) {
   return { "Retry-After": String(86400 - (now % 86400)) };
-}
-
-function ticketsConfigured(env) {
-  return Boolean(env.GITHUB_TOKEN && env.GITHUB_REPO) && env.TICKETS_OFF !== "1";
 }
 
 // Who is asking, as salted hashes: the network for independence and limits, never the address itself.
@@ -105,7 +101,7 @@ async function retract(env, request) {
   return reply(200, { ok: true, retracted, ignored: parsed.ignored });
 }
 
-// A bug or an idea from a settings window, filed as an issue in the token's name. Nothing of it is stored here.
+// A bug or an idea from a settings window, filed as an issue by the tickets' own account. Nothing of it is stored here.
 async function ticket(env, request) {
   if (!ticketsConfigured(env)) return refuse(503, "tickets are not taken here at the moment");
   const now = clock(env, request);

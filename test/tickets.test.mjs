@@ -1,8 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTicket, issueOf, wrap, fenced, TICKET_LIMITS, VIA_LABEL } from "../src/tickets.js";
+import { parseTicket, issueOf, wrap, fenced, ticketsConfigured, TICKET_LIMITS, VIA_LABEL } from "../src/tickets.js";
 
 const base = { version: "v4.2.0", kind: "bug", area: "Permit", title: "Permit ends early", detail: "It ended after a minute.", setup: "- setup", log: "a line" };
+
+test("tickets need a token of their own", () => {
+  const repo = { GITHUB_REPO: "aaskjer/TwitchSentry" };
+  assert.equal(ticketsConfigured({ ...repo, TICKET_TOKEN: "t" }), true);
+  assert.equal(ticketsConfigured({ ...repo, GITHUB_TOKEN: "g" }), false, "the bot list's token never files a ticket");
+  assert.equal(ticketsConfigured({ ...repo, TICKET_TOKEN: "" }), false);
+  assert.equal(ticketsConfigured({ TICKET_TOKEN: "t" }), false);
+  assert.equal(ticketsConfigured({ ...repo, TICKET_TOKEN: "t", TICKETS_OFF: "1" }), false);
+  assert.equal(ticketsConfigured(undefined), false);
+});
 
 test("a ticket is read into plain text", () => {
   const t = parseTicket({ ...base, title: " Permit\tends\r\nearly ", detail: "one  \r\ntwo\u200b\u202e\u0007\n\n\n\n\n\nthree\n\n" });
