@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 52,
- "updated": "2026-12-04T17:08:38Z",
+ "version": 53,
+ "updated": "2026-12-04T17:42:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -11,6 +11,16 @@
    "reports": 1,
    "first": "2026-10-31",
    "last": "2026-10-31",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076701157",
+   "login": "aucfy54",
+   "reports": 1,
+   "first": "2026-12-04",
+   "last": "2026-12-04",
    "reasons": [
     "known_day"
    ]
