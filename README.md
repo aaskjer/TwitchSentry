@@ -20,8 +20,13 @@ the GitHub and Twitch keys live only in this Worker's secrets.
 ## Tickets without a GitHub account
 
 The settings window's ticket form can send a bug or an idea here instead of opening GitHub. The Worker files it as
-an issue in the name of its token, laid out like GitHub's own forms so the label workflow finds the part it is
-about, and marked with the label `via relay`. It answers `{ok, number, url}`.
+an issue, laid out like GitHub's own forms so the label workflow finds the part it is about, and marked with the
+label `via relay`. It answers `{ok, number, url}`.
+
+- **Tickets have an account of their own.** The secret `TICKET_TOKEN` is a classic token (`public_repo`) of
+  [TicketRelay](https://github.com/TicketRelay), an account that does nothing else and is a collaborator here, so
+  its labels stay on the issue. The token that writes the bot list never files a ticket: without `TICKET_TOKEN` the
+  route answers 503.
 
 - **Nothing in a ticket is rendered.** Description, setup and log each travel in a code block whose fence is longer
   than any run of backticks inside, so no mention, link, image or heading in them is ever read as one. Control
@@ -33,8 +38,8 @@ about, and marked with the label `via relay`. It answers `{ok, number, url}`.
 - Nothing of a ticket is stored in D1, only the counters of the limits, under the network's salted hash.
 - Removals from the bot list and translations never come this way: a workflow acts on those, so they need the
   GitHub form and the account behind it.
-- The variable `TICKETS_OFF = "1"` (dashboard, no deploy needed) switches the route off; it then answers 503 and
-  `health` shows `configured.tickets` as false.
+- The variable `TICKETS_OFF = "1"` (dashboard, no deploy needed) switches the route off, as does taking the secret
+  away; it then answers 503 and `health` shows `configured.tickets` as false.
 
 ## Rules
 

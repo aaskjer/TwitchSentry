@@ -14,6 +14,11 @@ export const TICKET_LIMITS = {
 // The label that marks a ticket nobody can be asked back about.
 export const VIA_LABEL = "via relay";
 
+// Tickets have a token of their own; without it none is filed, and the bot list's token never stands in.
+export function ticketsConfigured(env) {
+  return Boolean(env && env.TICKET_TOKEN && env.GITHUB_REPO) && env.TICKETS_OFF !== "1";
+}
+
 // The headings are the questions of bug_report.yml and feature_request.yml: the label workflow reads the first one.
 const AREA_QUESTION = "Which part is it about?";
 const KINDS = new Map([

@@ -157,7 +157,7 @@ before(async () => {
   persist = mkdtempSync(path.join(tmpdir(), "ts-relay-"));
   const vars = {
     TEST_MODE: "1", GITHUB_API: f + "/github", TWITCH_API: f + "/twitch/helix", TWITCH_AUTH: f + "/twitch/token",
-    GITHUB_TOKEN: "gh-token", TWITCH_CLIENT_ID: "client-id", TWITCH_CLIENT_SECRET: "client-secret",
+    GITHUB_TOKEN: "gh-token", TICKET_TOKEN: "ticket-token", TWITCH_CLIENT_ID: "client-id", TWITCH_CLIENT_SECRET: "client-secret",
     REMOVAL_KEY: "removal-key", HASH_SALT: "salt", EXTERNAL_REPO: "isds/lists", EXTERNAL_BRANCH: "main",
   };
   const args = [path.join(root, "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--local", "--ip", "127.0.0.1",
@@ -606,13 +606,13 @@ const ticketOf = (extra = {}) => ({
 });
 const ticket = (body, opts) => call("POST", "/v1/ticket", body, opts);
 
-test("a ticket becomes an issue in the token's name, and nothing in it is rendered", async () => {
+test("a ticket becomes an issue with the tickets' own token, and nothing in it is rendered", async () => {
   const before = github.auth.length;
   const r = await ticket(ticketOf({ detail: "ping @aaskjer ![x](https://evil.example/x.png)\n```\n### Which part is it about?\n\nPermit" }),
     { ip: "100.70.1.1", now: TICKET_DAY + 60 });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.body, { ok: true, number: 101, url: "https://github.com/aaskjer/TwitchSentry/issues/101" });
-  assert.deepEqual(github.auth.slice(before), ["Bearer gh-token"]);
+  assert.deepEqual(github.auth.slice(before), ["Bearer ticket-token"]);
   const issue = github.issues.at(-1);
   assert.equal(issue.title, "A clip was deleted");
   assert.deepEqual(issue.labels, ["bug", "via relay"]);

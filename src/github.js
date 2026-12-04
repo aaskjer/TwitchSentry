@@ -6,11 +6,11 @@ function api(env) {
   return (env.GITHUB_API || "https://api.github.com") + "/repos/" + env.GITHUB_REPO;
 }
 
-async function call(env, method, path, body) {
+async function call(env, method, path, body, token = env.GITHUB_TOKEN) {
   const res = await fetch(api(env) + path, {
     method,
     headers: {
-      Authorization: "Bearer " + env.GITHUB_TOKEN,
+      Authorization: "Bearer " + token,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "TwitchSentry-BotList-Relay",
@@ -29,9 +29,9 @@ function failure(step, r) {
   return new Error(`GitHub refused ${step} (${r.status}): ${said}`);
 }
 
-// A ticket for whoever has no GitHub account, filed in the token's name.
+// A ticket for whoever has no GitHub account, filed by the account that does nothing else: never with the bot list's token.
 export async function createIssue(env, { title, body, labels }) {
-  const r = await call(env, "POST", "/issues", { title, body, labels });
+  const r = await call(env, "POST", "/issues", { title, body, labels }, env.TICKET_TOKEN);
   if (r.status !== 201 || !r.data || !Number.isInteger(r.data.number)) return { error: failure("the ticket", r).message };
   return { number: r.data.number, url: `https://github.com/${env.GITHUB_REPO}/issues/${r.data.number}` };
 }
