@@ -1,8 +1,11 @@
 // TwitchSentry bot list relay: installs report here, the cron writes the public `botlist` branch.
+// It also files the tickets of whoever has no GitHub account.
 
 import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual } from "./rules.js";
+import { TICKET_LIMITS, parseTicket, issueOf } from "./tickets.js";
 import * as store from "./store.js";
 import { publish } from "./publish.js";
+import { createIssue } from "./github.js";
 import { getUsers, twitchConfigured } from "./twitch.js";
 
 const HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
@@ -39,6 +42,14 @@ async function readJson(request) {
 
 function untilNextHour(now) {
   return { "Retry-After": String(3600 - (now % 3600)) };
+}
+
+function untilNextDay(now) {
+  return { "Retry-After": String(86400 - (now % 86400)) };
+}
+
+function ticketsConfigured(env) {
+  return Boolean(env.GITHUB_TOKEN && env.GITHUB_REPO) && env.TICKETS_OFF !== "1";
 }
 
 // Who is asking, as salted hashes: the network for independence and limits, never the address itself.
@@ -92,6 +103,42 @@ async function retract(env, request) {
     return refuse(429, "too many requests this hour", untilNextHour(now));
   const retracted = parsed.items.length ? await store.retractReports(env.DB, { install: installKey, items: parsed.items }) : 0;
   return reply(200, { ok: true, retracted, ignored: parsed.ignored });
+}
+
+// A bug or an idea from a settings window, filed as an issue in the token's name. Nothing of it is stored here.
+async function ticket(env, request) {
+  if (!ticketsConfigured(env)) return refuse(503, "tickets are not taken here at the moment");
+  const now = clock(env, request);
+  const who = await sender(env, request, now);
+  if (who.response) return who.response;
+  const read = await readJson(request);
+  if (read.error) return refuse(read.status, read.error);
+  const parsed = parseTicket(read.body);
+  if (parsed.error) return refuse(400, parsed.error);
+
+  // The network's own count comes first: one over its limit never uses up the hour everybody shares.
+  const netKey = "tkt:" + who.netKey;
+  if (await store.spendDay(env.DB, netKey, now, 1) > TICKET_LIMITS.perNetworkPerDay)
+    return refuse(429, "too many tickets from this network today", untilNextDay(now));
+  if (await store.spend(env.DB, "tkt:all", now, 1) > TICKET_LIMITS.perHour) {
+    await store.spendDay(env.DB, netKey, now, -1);
+    return refuse(429, "too many tickets this hour", untilNextHour(now));
+  }
+
+  let made;
+  try {
+    made = await createIssue(env, issueOf(parsed));
+  } catch (err) {
+    made = { error: String(err && err.message ? err.message : err) };
+  }
+  if (made.error) {
+    // A ticket GitHub did not take costs nobody a turn.
+    await store.spendDay(env.DB, netKey, now, -1);
+    await store.spend(env.DB, "tkt:all", now, -1);
+    console.warn("ticket:", made.error);
+    return refuse(502, "GitHub did not take the ticket; try again later");
+  }
+  return reply(200, { ok: true, number: made.number, url: made.url });
 }
 
 // Called by the removal workflow only; a removal is written to the branch before this answers.
@@ -179,6 +226,7 @@ async function health(env) {
       salt: Boolean(env.HASH_SALT),
       removals: Boolean(env.REMOVAL_KEY),
       external: Boolean(env.EXTERNAL_REPO),
+      tickets: ticketsConfigured(env),
     },
   });
 }
@@ -202,6 +250,7 @@ export default {
         case "POST /v1/report": return await report(env, request);
         case "POST /v1/retract": return await retract(env, request);
         case "POST /v1/remove": return await remove(env, request);
+        case "POST /v1/ticket": return await ticket(env, request);
       }
       if (env.TEST_MODE === "1" && route === "POST /__test/publish") {
         const read = await readJson(request);

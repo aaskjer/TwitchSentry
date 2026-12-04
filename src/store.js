@@ -68,6 +68,14 @@ export async function spend(db, key, now, amount) {
   return Number(row.n);
 }
 
+// One counter per key and UTC day. Its row is dated to the day's end, so the hourly prune keeps it until then.
+export async function spendDay(db, key, now, amount) {
+  const day = Math.floor(now / 86400);
+  const row = await db.prepare("INSERT INTO hits (k, at, n) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET n = hits.n + excluded.n RETURNING n")
+    .bind(`${key}:d${day}`, (day + 1) * 86400, amount).first();
+  return Number(row.n);
+}
+
 export async function recordReports(db, { install, net, now, items }) {
   const ids = JSON.stringify([...new Set(items.map(i => i.id))]);
   const [known, voided] = await db.batch([
