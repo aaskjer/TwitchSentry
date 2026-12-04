@@ -2,7 +2,9 @@
 // Everything in a ticket is untrusted and public once filed, so none of it is ever rendered: it travels in code blocks.
 
 export const TICKET_LIMITS = {
-  perNetworkPerDay: 3,
+  // An installation names itself, so its count holds only whoever keeps their id: the network's count holds the rest.
+  perInstallPerDay: 10,
+  perNetworkPerDay: 20,
   perHour: 20,
   title: 250,
   detail: 6000,
@@ -27,6 +29,7 @@ const KINDS = new Map([
 ]);
 
 const VERSION_RE = /^v\d{1,3}\.\d{1,3}\.\d{1,3}(-[a-z]{1,10}\.\d{1,3})?$/;
+const INSTALL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const AREA_RE = /^[A-Za-z][A-Za-z ]{1,59}$/;
 // Control characters, zero-width characters and the marks that reorder text: none of them belongs in a ticket.
 const UNSEEN = new RegExp("[" + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff]]
@@ -46,6 +49,9 @@ export function parseTicket(body) {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return { error: "body is not a JSON object" };
   const version = typeof body.version === "string" ? body.version : "";
   if (!VERSION_RE.test(version)) return { error: "version is not a TwitchSentry release tag" };
+  // The installation's random id counts its tickets of the day and never reaches the issue.
+  const install = typeof body.install === "string" ? body.install.toLowerCase() : "";
+  if (!INSTALL_RE.test(install)) return { error: "install is not a version 4 UUID" };
   const kind = typeof body.kind === "string" && KINDS.has(body.kind) ? body.kind : null;
   if (!kind) return { error: "kind is neither bug nor idea" };
 
@@ -62,7 +68,7 @@ export function parseTicket(body) {
   if (setup.length > TICKET_LIMITS.setup) return { error: "setup is too long" };
 
   const named = oneLine(body.area);
-  return { version, kind, title, area: AREA_RE.test(named) ? named : "Not sure", detail, log, setup };
+  return { version, install, kind, title, area: AREA_RE.test(named) ? named : "Not sure", detail, log, setup };
 }
 
 // Long lines break at a space, so a description reads without scrolling sideways; a word longer than a line stays whole.
