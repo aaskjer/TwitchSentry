@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 53,
- "updated": "2026-12-04T17:42:38Z",
+ "version": 54,
+ "updated": "2026-12-04T18:28:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -411,6 +411,16 @@
    "reports": 1,
    "first": "2026-11-20",
    "last": "2026-11-20",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076704565",
+   "login": "zcpvp85",
+   "reports": 1,
+   "first": "2026-12-04",
+   "last": "2026-12-04",
    "reasons": [
     "known_day"
    ]
