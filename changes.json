@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 55,
+ "version": 56,
  "since": 39,
  "changes": [
   {
@@ -146,6 +146,14 @@
    "id": "1076701159",
    "login": "yfumb07",
    "reports": 1
+  },
+  {
+   "v": 56,
+   "at": "2026-12-05T13:52:38Z",
+   "op": "remove",
+   "category": "spam",
+   "id": "1612453147",
+   "why": "gone"
   }
  ]
 }

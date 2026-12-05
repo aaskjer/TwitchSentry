@@ -1,20 +1,10 @@
 {
  "schema": 1,
- "version": 55,
- "updated": "2026-12-04T19:20:38Z",
+ "version": 56,
+ "updated": "2026-12-05T13:52:38Z",
  "category": "spam",
  "banFrom": 2,
  "accounts": [
-  {
-   "id": "1612453147",
-   "login": "breathlessmonograph3b",
-   "reports": 1,
-   "first": "2026-11-28",
-   "last": "2026-11-28",
-   "reasons": [
-    "assembly_instruction"
-   ]
-  },
   {
    "id": "1612526483",
    "login": "confinedswitchboardzuwvyf",
