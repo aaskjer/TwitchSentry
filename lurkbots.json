@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 57,
- "updated": "2026-12-06T15:18:38Z",
+ "version": 58,
+ "updated": "2026-12-06T17:08:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -441,6 +441,16 @@
    "reports": 1,
    "first": "2026-12-04",
    "last": "2026-12-04",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076702679",
+   "login": "ziisp75",
+   "reports": 1,
+   "first": "2026-12-06",
+   "last": "2026-12-06",
    "reasons": [
     "known_day"
    ]

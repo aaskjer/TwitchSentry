@@ -1,17 +1,8 @@
 {
  "schema": 1,
- "version": 57,
- "since": 43,
+ "version": 58,
+ "since": 44,
  "changes": [
-  {
-   "v": 44,
-   "at": "2026-11-29T15:16:38Z",
-   "op": "add",
-   "category": "spam",
-   "id": "1612526483",
-   "login": "confinedswitchboardzuwvyf",
-   "reports": 1
-  },
   {
    "v": 45,
    "at": "2026-11-29T17:02:38Z",
@@ -126,6 +117,15 @@
    "category": "spam",
    "id": "1612526483",
    "why": "gone"
+  },
+  {
+   "v": 58,
+   "at": "2026-12-06T17:08:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076702679",
+   "login": "ziisp75",
+   "reports": 1
   }
  ]
 }
