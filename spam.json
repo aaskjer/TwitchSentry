@@ -1,19 +1,8 @@
 {
  "schema": 1,
- "version": 58,
- "updated": "2026-12-06T17:08:38Z",
+ "version": 59,
+ "updated": "2026-12-07T15:06:38Z",
  "category": "spam",
  "banFrom": 2,
- "accounts": [
-  {
-   "id": "1612593019",
-   "login": "staiddummymuevahzo3eh",
-   "reports": 1,
-   "first": "2026-11-30",
-   "last": "2026-11-30",
-   "reasons": [
-    "assembly_instruction"
-   ]
-  }
- ]
+ "accounts": []
 }
