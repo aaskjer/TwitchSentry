@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 59,
- "updated": "2026-12-07T15:06:38Z",
+ "version": 60,
+ "updated": "2026-12-11T17:20:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -341,16 +341,6 @@
    "reports": 1,
    "first": "2026-11-03",
    "last": "2026-11-03",
-   "reasons": [
-    "known_day"
-   ]
-  },
-  {
-   "id": "1076699858",
-   "login": "urnay72",
-   "reports": 1,
-   "first": "2026-11-20",
-   "last": "2026-11-20",
    "reasons": [
     "known_day"
    ]
