@@ -20,6 +20,8 @@ on:
   pull_request_target:
     types: [closed]
     branches: [submissions]
+  # Publishes whatever accepted language submission the feed branch does not have yet.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -71,3 +73,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/submission.py
+
+  # An accepted translation goes straight into the language files on the feed branch, which every install reads, and a
+  # complete file of a community language becomes that language's file. One run at a time: each catches up on every
+  # accepted ticket the branch does not have yet, so a run GitHub drops while another waits loses nothing. What is
+  # published comes from the submissions branch, which only merged pull requests change; nothing from a pull request is
+  # checked out or run.
+  feed:
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+      github.event_name == 'pull_request_target' && github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'submissions' &&
+      startsWith(github.event.pull_request.head.ref, 'submission/') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: feed-languages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Publish accepted languages to the feed branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/feed_languages.py

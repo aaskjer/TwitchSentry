@@ -28,13 +28,13 @@ Make sure Streamer.bot does **not** run as administrator, and not from inside a 
 
 **Q: How do I try my settings without punishing anyone?**
 
-☰ → **Test Mode**. Nothing is deleted, timed out or banned and no chat mode is switched on; every module posts what it *would* have done instead. It switches itself off after **Test Duration (Minutes)** under ☰ → **Options...** → *Test Mode* (5 by default), counted down in the notice strip.
+☰ → **Test Mode**. Nothing is deleted, timed out or banned and no chat mode is switched on; every module posts what it *would* have done instead. It switches itself off after **Test Duration** under ☰ → **Options...** → *Test Mode* (5 minutes by default), counted down in the notice strip.
 
 ---
 
 **Q: What is Expert Mode?**
 
-Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of Known Patterns, Suggestions, Check Link, Hate Raid Protection and Silent Bot Protection. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them differ from the default.
+Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers on every page for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of Known Patterns, Suggestions, Check Link, Hate Raid Protection and Silent Bot Protection. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them hold an unsaved change, and a click on the note shows them on that page only, still shown the next time the window opens.
 
 ---
 
@@ -108,7 +108,7 @@ Yes: with `tsTitle = auto` it shows the name and **On** or **Off** after every p
 
 **Q: Can I use the buttons inside OBS?**
 
-Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock page and puts its address on the clipboard; in OBS paste it under **Docks → Custom Browser Docks**, with *TwitchSentry* as the name. OBS takes a dock only from that menu, so TwitchSentry cannot add it for you. It needs Streamer.bot's **WebSocket Server** (Servers/Clients) running. Besides the panic button and every switch it has up to 24 buttons you set up yourself with ✎ (six until you change **Buttons Shown**): Test Mode, the panic button, Undo, a profile, a module's switch or one of its functions (arming Raid or Follow Wave Protection, a hate raid lockdown, AutoMod's or Silent Bot Protection's action, granting, refusing or revoking permits), a Notifications tab, an exemption or an Always Allowed switch each. Details: [Manual → The OBS dock](Manual.md#the-obs-dock).
+Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock page and puts its address on the clipboard; in OBS paste it under **Docks → Custom Browser Docks**, with *TwitchSentry* as the name. OBS takes a dock only from that menu, so TwitchSentry cannot add it for you. It needs Streamer.bot's **WebSocket Server** (Servers/Clients) running. At the top it shows which chat modes are on and who holds them, with **Lift All**, and what happened today; below, five tabs: **Buttons** (the panic button and up to 24 buttons you set up yourself with ✎: Test Mode, Undo, a profile, a chat mode, a module's switch or one of its functions, a Notifications tab, an exemption or an Always Allowed switch), **Chat** (Twitch's chat modes, Clear Chat and a nuke), **Viewer** (a viewer looked up in the User History, with timeout, ban, permit and trust buttons), **Log** (what TwitchSentry and the moderators did, with Undo, and the permits) and **Settings** (every switch). Details: [Manual → The OBS dock](Manual.md#the-obs-dock).
 
 ---
 
@@ -116,7 +116,7 @@ Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock
 
 **Q: What is the difference between a profile and a backup?**
 
-A backup (**Backup & Restore**, under Help) holds your settings, chat replies, learned spam data and, if you tick them, language files, logs and cache. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is: 384 of the 584 settings in `configs.json` travel in a profile, while your webhooks, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
+A backup (**Backup & Restore**, under Help) holds your settings, chat replies, learned spam data, the User History and language files, and if you tick them, logs and cache. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is: 384 of the 585 settings in `configs.json` travel in a profile, while your webhooks, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
 
 ---
 
@@ -270,7 +270,7 @@ No, they are the core. Narrow them instead: whitelist domains on the Link Filter
 
 **Q: Where are the Link Filter's settings?**
 
-On the **Link Filter** page: **Whitelisted Domains** and **Always Allowed**, with its chat texts on the Messages tab. **Default Action** and **Timeout Duration (Seconds)** are on General Settings, shared with the Message Filter and Spam Scoring. **Check Every Posted Link** is on the Check Link page.
+On the **Link Filter** page: **Whitelisted Domains** and **Always Allowed**, with its chat texts on the Messages tab. **Default Action** and **Timeout Duration** are on General Settings, shared with the Message Filter and Spam Scoring. **Check Every Posted Link** is on the Check Link page.
 
 ---
 
@@ -317,7 +317,7 @@ The dominant pattern decides: emote spam prefers slow mode, the same text from m
 
 **Q: What does it do?**
 
-It watches follows. When enough different accounts follow within a short window (8 in 30 seconds by default), each is checked for a young account, default avatar, empty profile and throwaway name; age decides whether the cosmetic checks count. Off by default, and **Report Only** by default. On **Block**, the follow is removed and the account can't follow again. Every blocked account is written to `followbot-blocks.txt` in the Logs folder (**Open Folder** under *Blocked Accounts* on the page shows it), and `!tsundo` lifts the last block. **Pause Queues** can hold your follow alerts while a wave is going on.
+It watches follows. When enough different accounts follow within a short window (8 in 30 seconds by default), each is checked for a young account, default avatar, empty profile and throwaway name; age decides whether the cosmetic checks count. Off by default, and **Report Only** by default. On **Block**, the follow is removed and the account can't follow again. Every block stands in the Action Log and in the viewer's User History, and `!tsundo` lifts the last block within 12 hours. **Pause Queues** can hold your follow alerts while a wave is going on.
 
 ---
 
@@ -353,7 +353,7 @@ Twitch's own warning screen: the viewer has to click through it before they can 
 
 **Q: How does escalation work?**
 
-On the **Warning Escalation** card: each violation gets a warning, the one that reaches **Warns Before Final Warning** is the final warning, and the next violation gets the **Escalation Action**: Timeout, Ban or **Restrict** (they stay in chat, but only moderators see their messages). Counts reset after **Warn Count Reset (Hours)** without a violation.
+On the **Warning Escalation** card: each violation gets a warning, the one that reaches **Warns Before Final Warning** is the final warning, and the next violation gets the **Escalation Action**: Timeout, Ban or **Restrict** (they stay in chat, but only moderators see their messages). Counts reset after **Warn Count Reset** without a violation.
 
 **Monitor From The Final Warning** also flags the viewer as monitored on Twitch with the final warning. **Count Warnings From Moderators** counts a `/warn` from your mods towards the same ladder. Restrictions and monitoring are lifted with `!tsundo`.
 
@@ -375,19 +375,19 @@ Yes, each with its own countdown. A running permit is never extended: end it wit
 
 **Q: What stops a mistyped duration?**
 
-**Max Permit Duration (Seconds)** caps every permit, with a hard ceiling of 24 hours.
+**Max Permit Duration** caps every permit, with a hard ceiling of 24 hours.
 
 ---
 
 **Q: Can viewers grant themselves one?**
 
-Yes, with **Allow Self-Permit** and a Channel Points reward: put its ID in **Self-Permit Reward ID**. Turn the reward's **Skip Reward Requests Queue** OFF, or TwitchSentry can't refund points when a redemption can't become a permit. With **When A Self-Permit Is Redeemed** set to *Wait For A Deck Button*, a redemption waits for you on the OBS dock or a `tsPermit` key.
+Yes, with a Channel Points reward: put its ID in **Self-Permit Reward ID** on the Permit page, which switches self-permits on (an empty box switches them off). Turn the reward's **Skip Reward Requests Queue** OFF, or TwitchSentry can't refund points when a redemption can't become a permit. With **When A Self-Permit Is Redeemed** set to *Wait For A Deck Button*, a redemption waits for you on the OBS dock or a `tsPermit` key.
 
 ---
 
 **Q: Can viewers ask for one in chat?**
 
-Yes, with **Accept !permitme** on the Permit page: `!permitme` puts the request on the OBS dock's Permit list and on a `tsPermit` key, where you let it through or refuse it. A moderator's `!permit` for that viewer answers it too.
+Yes, with **Accept !permitme** on the Permit page: `!permitme` puts the request on the OBS dock's Log tab, under Permits, and on a `tsPermit` key, where you let it through or refuse it. A moderator's `!permit` for that viewer answers it too.
 
 ---
 
@@ -421,7 +421,7 @@ Twitch turned the action down, so nothing happened to the viewer. Usual reasons:
 
 **Q: Will a raid get me throttled by Discord?**
 
-No. Alerts are queued, and a burst is merged into messages of up to ten.
+No. Alerts are queued, and a burst is merged into messages of up to five, on GameVox up to ten.
 
 ---
 
@@ -447,7 +447,7 @@ Windows is holding it back. Check *Do Not Disturb* (*Focus Assist*) and *Setting
 
 **Q: Can I change anything on Home?**
 
-No setting lives there: it reports, and a click on a module's chip or a line opens the page that owns it. Its *Start Here* card opens the Profiles dialog and starts test mode for you, and *Hide* puts the card away until ☰ → *Options...* → *Notices* brings it back.
+No setting lives there: it reports, and a click on a module's chip or a line opens the page that owns it. The five welcome questions of the first start, which set up the basics, come back under ☰ → *Options...* → *Notices* → **Show The Questions Again**.
 
 ---
 
@@ -461,7 +461,7 @@ No setting lives there: it reports, and a click on a module's chip or a line ope
 
 **Q: How do I open a ticket?**
 
-☰ → **Report...**, or **Report An Issue Or Idea** on Home. Fill in the form and TwitchSentry opens GitHub's new-issue page with everything filled in. Nothing is sent from the window: you submit it yourself on GitHub, which needs a GitHub account.
+☰ → **Report...**, or **Report An Issue Or Idea** on Home. Fill in the form and TwitchSentry opens GitHub's new-issue page with everything filled in. With **Send To GitHub** nothing is sent from the window: you submit it yourself on GitHub, which needs a GitHub account. Without one, **Send Without Account** sends a bug or an idea as it stands and it becomes a public ticket, and **Save As File...** writes a bug or an idea into a text file instead.
 
 ---
 
@@ -499,7 +499,7 @@ Yes, for viewers who set theirs on [pronouns.alejo.io](https://pronouns.alejo.io
 
 **Q: Can I fix or write a translation?**
 
-Yes. One text that reads badly: ☰ → **Report...** → *A translation*, pick the text and write the better wording. A whole language: ☰ → **Share With Others...** → *A complete translation file*. Both work for chat messages too (*A chat message*, *Chat messages*). The files live in `TwitchSentry/Settings/Language/`, the chat languages in its `Chat` folder (📁 on each tab of the Change Language dialog); each key is the exact English text, each value its translation, and placeholders like `{user}` stay as they are. Languages on this PC are kept current from GitHub every ten minutes, so a file of your own belongs under an unused code.
+Yes. Texts that read badly: ☰ → **Change Language** → *Improve This Translation...*, or right-click the text in the window. The texts stand page by page; write the better wording into their boxes, and they go out together, with or without a GitHub account, and reach everyone within minutes once accepted. A whole language: ☰ → **Share With Others...** → *A complete translation file*. Both work for chat messages too (*Chat Messages*, *Chat messages*). The files live in `TwitchSentry/Settings/Language/`, the chat languages in its `Chat` folder (📁 on each tab of the Change Language dialog); each key is the exact English text, each value its translation, and placeholders like `{user}` stay as they are. Languages on this PC are kept current from GitHub every ten minutes, so a file of your own belongs under an unused code.
 
 ---
 
@@ -515,7 +515,7 @@ TwitchSentry checks GitHub when Streamer.bot starts and whenever the settings wi
 
 **Q: What should I back up?**
 
-`configs.json` and `messages.json` (every setting and chat message) and `spam.json` (what the Spam Learner built up) can't be recreated; those are ticked by default, and so are the language files. Caches download themselves again. The User History (`Settings/user-history.jsonl`) is not part of a backup, so copy it by hand if you want to keep it.
+`configs.json` and `messages.json` (every setting and chat message), `spam.json` (what the Spam Learner built up) and the User History (`Settings/user-history.jsonl`) can't be recreated; those are ticked by default, and so are the language files. Caches download themselves again.
 
 ---
 
