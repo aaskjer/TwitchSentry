@@ -701,6 +701,31 @@ test("twenty tickets an hour is all there is, whoever sends them", async () => {
   for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ip: "100.72.99.1", now: at + 3600 + i })).status, 200);
 });
 
+test("a translation becomes a share ticket the submissions workflow reads, and counts as a ticket", async () => {
+  const opts = { ip: "100.75.1.1", now: TICKET_DAY + 8 * DAY + 60 };
+  const install = randomUUID();
+  const sent = { version: "v4.2.0", install, target: "chat", language: "de", languageName: "Deutsch",
+    texts: [{ english: "{user}, no links please.", suggestion: "{user}, bitte keine Links." }] };
+  const before = github.auth.length;
+  const r = await call("POST", "/v1/translation", sent, opts);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(github.auth.slice(before), ["Bearer ticket-token"]);
+  const issue = github.issues.at(-1);
+  assert.equal(issue.title, "Chat translation (de): {user}, no links please.");
+  assert.deepEqual(issue.labels, ["share: translation", "via relay"]);
+  assert.match(issue.body, /\n### Where does the text show\?\n\nA chat message\n\n### Language\n\nDeutsch \(de\)\n/);
+  assert.ok(!JSON.stringify(issue).includes(install));
+
+  const filed = github.issues.length;
+  assert.match((await call("POST", "/v1/translation", { ...sent, language: "de/../x" }, opts)).body.error, /language code/);
+  assert.match((await call("POST", "/v1/translation", { ...sent, texts: [] }, opts)).body.error, /list of texts/);
+  assert.equal((await call("GET", "/v1/translation")).status, 405);
+  assert.equal(github.issues.length, filed);
+  // Bugs, ideas and translations share an installation's ten a day.
+  for (let i = 0; i < 9; i++) assert.equal((await ticket(ticketOf({ install }), opts)).status, 200);
+  assert.equal((await call("POST", "/v1/translation", sent, opts)).status, 429);
+});
+
 test("a ticket GitHub does not take costs nobody a turn", async () => {
   const opts = { ip: "100.73.1.1", now: TICKET_DAY + 4 * DAY + 60 };
   const install = randomUUID();

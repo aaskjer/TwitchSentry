@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTicket, issueOf, wrap, fenced, ticketsConfigured, TICKET_LIMITS, VIA_LABEL } from "../src/tickets.js";
+import { readFileSync } from "node:fs";
+import { parseTicket, issueOf, wrap, fenced, ticketsConfigured, TICKET_LIMITS, VIA_LABEL,
+  parseTranslation, issueOfTranslation, TRANSLATION_LABEL } from "../src/tickets.js";
 
 const INSTALL = "3f2a9c1e-8b47-4d05-9a6e-51c0f7d2b8a4";
 const base = { version: "v4.2.0", install: INSTALL, kind: "bug", area: "Permit", title: "Permit ends early", detail: "It ended after a minute.", setup: "- setup", log: "a line" };
@@ -90,6 +92,60 @@ test("an issue is laid out as GitHub's forms lay theirs out", () => {
   assert.deepEqual(idea.labels, ["enhancement", VIA_LABEL]);
   assert.match(idea.body, /^### Which part is it about\?\n\nPermit\n\n### The idea\n\n```text\nIt ended after a minute\.\n```\n\n---\n/);
   assert.ok(!idea.body.includes("Your setup") && !idea.body.includes("Status Log"));
+});
+
+// ---- translations ----
+
+const translation = {
+  version: "v4.2.0", install: INSTALL, target: "window", language: "de", languageName: "Deutsch",
+  texts: [{ english: "Save", current: "Speichern!", suggestion: "Speichern" },
+          { english: "Two\r\nlines with ``` in", suggestion: "Zwei\nZeilen mit ``` drin" }],
+  why: "Reads better. @someone",
+};
+
+test("a translation keeps its texts exactly, but for the line ending", () => {
+  const t = parseTranslation(translation);
+  assert.equal(t.error, undefined);
+  assert.deepEqual(t.texts[1], { english: "Two\nlines with ``` in", current: "", suggestion: "Zwei\nZeilen mit ``` drin" });
+  assert.deepEqual([t.target, t.language, t.languageName, t.why], ["window", "de", "Deutsch", "Reads better. @someone"]);
+  assert.equal(parseTranslation({ ...translation, target: undefined }).target, "window");
+  assert.equal(parseTranslation({ ...translation, target: "chat" }).target, "chat");
+  assert.equal(parseTranslation({ ...translation, languageName: "<b>x</b>" }).languageName, "", "a name that is not one is left out");
+  assert.equal(parseTranslation({ ...translation, languageName: "Português (Brasil)" }).languageName, "Português (Brasil)");
+});
+
+test("what a translation needs is asked for, and its size is bounded", () => {
+  const one = (text) => parseTranslation({ ...translation, texts: [text] }).error;
+  assert.match(parseTranslation({ ...translation, install: "x" }).error, /version 4 UUID/);
+  assert.match(parseTranslation({ ...translation, target: "obs" }).error, /neither window nor chat/);
+  assert.match(parseTranslation({ ...translation, language: "../de" }).error, /language code/);
+  assert.match(parseTranslation({ ...translation, texts: [] }).error, /list of texts/);
+  assert.match(parseTranslation({ ...translation, texts: "Save" }).error, /list of texts/);
+  assert.match(parseTranslation({ ...translation, texts: Array(TICKET_LIMITS.texts + 1).fill({ english: "a", suggestion: "b" }) }).error, /up to 100/);
+  assert.match(one(["Save"]), /not an object/);
+  assert.match(one({ english: "Save" }), /needs english and suggestion/);
+  assert.match(one({ english: " ", suggestion: "x" }), /needs english and suggestion/);
+  assert.match(one({ english: "Save", suggestion: "x".repeat(TICKET_LIMITS.text + 1) }), /suggestion is too long/);
+  assert.match(one({ english: "Save", suggestion: "Spei\u200bchern" }), /invisible character/);
+  assert.match(one({ english: "Save\u0007", suggestion: "x" }), /english holds an invisible/);
+  assert.equal(one({ english: "Save", suggestion: "Spei\tchern" }), undefined, "a tab is fine");
+  assert.match(parseTranslation({ ...translation, why: "x".repeat(TICKET_LIMITS.why + 1) }).error, /why is too long/);
+  const many = Array.from({ length: 40 }, (_, i) => ({ english: "e".repeat(1990) + i, suggestion: "s".repeat(1990) + i }));
+  assert.match(parseTranslation({ ...translation, texts: many }).error, /send the texts in two/);
+});
+
+test("a translation is laid out as share-translation.yml lays it out, the texts in one JSON block", () => {
+  const issue = issueOfTranslation(parseTranslation(translation));
+  assert.equal(issue.title, "Translation (de): 2 texts");
+  assert.deepEqual(issue.labels, [TRANSLATION_LABEL, VIA_LABEL]);
+  // .github/scripts/test_submission.py reads this very file as a ticket and checks what it makes of it.
+  assert.equal(issue.body, readFileSync(new URL("./fixtures/translation-ticket.md", import.meta.url), "utf8").replace(/\r\n/g, "\n"));
+  assert.equal(issueOfTranslation(parseTranslation({ ...translation, target: "chat", texts: [translation.texts[0]] })).title,
+    "Chat translation (de): Save");
+  // Outside the code blocks stands only what the relay wrote itself.
+  const outside = issue.body.replace(/(`{3,})(text|json)\n[\s\S]*?\n\1(?=\n)/g, "");
+  assert.ok(!/@someone|Speichern|Zeilen/.test(outside), outside);
+  assert.ok(!JSON.stringify(issue).includes(INSTALL));
 });
 
 test("the label workflow finds the part where a form puts it", () => {
