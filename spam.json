@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 61,
- "updated": "2026-12-12T17:18:38Z",
+ "version": 62,
+ "updated": "2026-12-12T18:40:38Z",
  "category": "spam",
  "banFrom": 2,
  "accounts": []
