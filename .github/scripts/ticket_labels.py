@@ -39,7 +39,6 @@ AREAS = {
     "Deck Buttons and OBS Dock": "deck",
     "Notifications": "notifications",
     "The settings window": "settings-window",
-    "A translation": "translations",
 }
 # What a blank issue from the window says under its area line.
 KINDS = [("### The idea", "enhancement"), ("### What happened", "bug")]

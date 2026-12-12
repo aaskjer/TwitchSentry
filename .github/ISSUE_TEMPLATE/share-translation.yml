@@ -6,9 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **A pull request is opened for this automatically,** into the [`submissions` branch](https://github.com/aaskjer/TwitchSentry/tree/submissions), and once it is merged this ticket is closed. The fix reaches every install once it is published into the language files on `main` and then into the `feed` branch, together with the other fixes for that language. One text per ticket.
+        **A pull request is opened for this automatically,** into the [`submissions` branch](https://github.com/aaskjer/TwitchSentry/tree/submissions). Once it is merged, the fix goes into the language files on the [`feed` branch](https://github.com/aaskjer/TwitchSentry/tree/feed), which every install reads, and this ticket is closed.
 
-        To find the English original, switch the settings window to English with ☰ → *Change Language* and copy the text exactly, line breaks included. For a chat message, [`Language/Chat/en.json`](https://github.com/aaskjer/TwitchSentry/blob/main/Language/Chat/en.json) has every English original.
+        The easiest way is the settings window: ☰ → *Change Language*, *Improve This Translation...*, or a right-click on the text itself. There you change as many texts as you like, page by page, and send them in one go. To type one in here instead, switch the settings window to English with ☰ → *Change Language* and copy the English text exactly, line breaks included. For a chat message, [`Language/Chat/en.json`](https://github.com/aaskjer/TwitchSentry/blob/main/Language/Chat/en.json) has every English original.
 
   - type: dropdown
     id: where
@@ -38,8 +38,6 @@ body:
     id: english
     attributes:
       label: The English text
-    validations:
-      required: true
 
   - type: textarea
     id: current
@@ -51,8 +49,13 @@ body:
     id: suggestion
     attributes:
       label: What it should say
-    validations:
-      required: true
+
+  - type: textarea
+    id: texts
+    attributes:
+      label: Several texts at once
+      description: Filled in by the settings window. Leave it empty when you typed a text in above.
+      render: json
 
   - type: textarea
     id: why

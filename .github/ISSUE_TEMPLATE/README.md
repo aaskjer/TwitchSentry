@@ -35,7 +35,6 @@ dropdown, which a form cannot turn into a label: `.github/workflows/ticket-label
 - `deck` - Deck Buttons and OBS Dock
 - `notifications` - Notifications
 - `settings-window` - The settings window
-- `translations` - A translation
 
 `Not sure` gets no area label. An edit moves the label only when the answer changed, so one set or
 taken off by hand stays as it is. The other workflows route on `share: spam list`, `share: profile`,

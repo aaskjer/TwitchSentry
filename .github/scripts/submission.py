@@ -7,9 +7,10 @@ share-translation, share-language), typed in by hand or prefilled by the setting
 
 Spam wording and translations become one file in a pull request into the submissions branch. Merging it
 accepts the submission, and this script closes the ticket then, because GitHub only acts on "Closes #N"
-in a pull request into main. Accepting does not ship anything: no install reads that branch. Spam
-wording only gets into Feed/spam.json through a deliberate promotion step, because installs read the
-feed from the feed branch, and every channel has a change within about a quarter of an hour.
+in a pull request into main. No install reads that branch. Spam wording only gets into Feed/spam.json
+through a deliberate promotion step, because installs read the feed from the feed branch, and every
+channel has a change within about a quarter of an hour. An accepted translation or language file is
+published to the feed branch right away, by feed_languages.py in the same workflow.
 
 A profile is not a change to TwitchSentry, so nobody has to accept it: once it passes the check it is
 committed straight to the profiles branch as <ticket number>.json, a file the Profiles dialog imports
@@ -39,6 +40,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+from feed_languages import problem as text_problem, translation_items as feed_items
+
 SPAM_LISTS = ["spamDomains", "strongKeywords", "keywords", "spacedUrlTlds", "beatRapport",
               "beatCritique", "beatSolution", "beatPitch", "handoffPhrases", "serviceOffers"]
 CANONICAL_LIST = {name.lower(): name for name in SPAM_LISTS}
@@ -67,14 +70,17 @@ FIELDS = {
                 ("profile", "Profile file"), ("privacy", "Before you submit")],
     "translation": [("where", "Where does the text show?"), ("language", "Language"), ("english", "The English text"),
                     ("current", "What it says now"), ("suggestion", "What it should say"),
-                    ("why", "Why is it better?")],
+                    ("texts", "Several texts at once"), ("why", "Why is it better?")],
     "language": [("translates", "What does the file translate?"), ("language-name", "Language name"), ("language-code", "Language code"),
                  ("credit", "Credit (optional)"), ("file", "Language file"),
                  ("privacy", "Before you submit")],
 }
 
-# Added after tickets were already open: a ticket without them is about the settings window, as every ticket was then.
-OPTIONAL_FIELDS = {"where", "translates"}
+# Added after tickets were already open: a ticket without them is about the settings window, as every ticket was then,
+# and carries its one text in the fields above "texts".
+OPTIONAL_FIELDS = {"where", "translates", "texts"}
+# The most texts one translation ticket carries; the settings window sends more as several tickets.
+MAX_TEXTS = 100
 # The answers that make a ticket about the chat messages, whose languages live in Language/Chat.
 CHAT_TEXT = "A chat message"
 CHAT_FILE = "Chat messages"
@@ -118,20 +124,20 @@ PROFILE_EXCLUDED = [
     "excludedUsers", "excludedGroups", "trustedUsers", "trustedRaiders", "whitelistDomains",
     "autoModWhitelist", "voteExcludedUsers", "voteExcludedGroups", "fgBlockedList", "lbFoundList",
     "learnerIgnoreTerms", "selfPermitRewardId", "wfBlockedWords", "rfPauseQueueNames", "fgPauseQueueNames", "hrPauseQueueNames",
-    "useBotAccount", "useChatBotBadge", "chatBotClientId", "chatBotClientSecret", "DarkMode", "guiLanguage", "chatLanguage", "chatMessagesWritten", "uiExpertMode", "dismissedHints",
+    "useBotAccount", "chatBotClientId", "chatBotClientSecret", "DarkMode", "guiLanguage", "chatLanguage", "chatMessagesWritten", "uiExpertMode", "dismissedHints",
     "settingsSchema", "activeProfile", "backupFolder", "backupSettings",
     "backupLearned", "backupHistory", "backupLanguages", "backupLogs", "backupCache",
     "dryRunEnabled", "dryRunMinutes", "easterEggs",
     "useToastNotifications", "toastNotifyUpdates", "toastNotifyDeckActions", "toastNotifyDeckProblems",
     "toastNotifySilentBots", "toastNotifyViewbotAlarm", "toastNotifyFeedPatterns", "toastNotifyStreamSummary", "autoArmFeedPatterns", "spamFeedEnabled",
-    "uhKeepHistory", "uhMirrorUserVars",
+    "uhKeepHistory", "uhMirrorUserVars", "uhLogModActions",
     "toastNotifyDeletions", "toastNotifyTimeouts", "toastNotifyBans", "toastNotifyWordFilter", "toastNotifyNuke",
     "toastNotifyWordSync", "toastNotifyWarns", "toastNotifyWarnActions", "toastNotifyRaids",
     "toastNotifyRaidActions", "toastNotifyAutoModDenied", "toastNotifyAutoModAllowed",
     "toastNotifyAutoModRestricted", "toastNotifyAutoModBlocked", "toastNotifyUnbanRequests", "toastNotifyMalicious",
     "toastNotifySuspicious", "toastNotifyPermitGranted", "toastNotifyPermitExpired", "toastNotifyPermitRevoked",
     "toastNotifyLearner", "toastNotifyFollowArmed", "toastNotifyFollowBlocked", "toastNotifyOffline",
-    "toastNotifyShieldMode", "toastNotifyConfigChanges", "toastNotifyUndo", "toastNotifyBotList",
+    "toastNotifyShieldMode", "toastNotifyConfigChanges", "toastNotifyUndo", "toastNotifyModActions", "toastNotifyBotList",
     "toastNotifyHateRaid", "toastNotifyHateListed", "hrTerms",
     "stoatWebhookEnabled", "stoatWebhookUrl", "stoatWebhookName", "stoatWebhookAvatarUrl", "stoatNotifyDeletions",
     "stoatNotifyTimeouts", "stoatNotifyBans", "stoatNotifyWordFilter", "stoatNotifyNuke", "stoatNotifyWordSync",
@@ -141,7 +147,7 @@ PROFILE_EXCLUDED = [
     "stoatNotifyPermitGranted", "stoatNotifyPermitExpired", "stoatNotifyPermitRevoked", "stoatNotifyLearner",
     "stoatNotifyFollowArmed", "stoatNotifyFollowBlocked", "stoatNotifySilentBots", "stoatNotifyViewbotAlarm", "stoatNotifyFeedPatterns", "stoatNotifyStreamSummary", "stoatNotifyHateRaid",
     "stoatNotifyHateListed", "stoatNotifyBotList", "stoatNotifyOffline", "stoatNotifyShieldMode",
-    "stoatNotifyConfigChanges", "stoatNotifyUndo", "gameVoxWebhookEnabled", "gameVoxWebhookUrl",
+    "stoatNotifyConfigChanges", "stoatNotifyUndo", "stoatNotifyModActions", "gameVoxWebhookEnabled", "gameVoxWebhookUrl",
     "gameVoxNotifyDeletions", "gameVoxNotifyTimeouts", "gameVoxNotifyBans", "gameVoxNotifyWordFilter",
     "gameVoxNotifyNuke", "gameVoxNotifyWordSync", "gameVoxNotifyWarns", "gameVoxNotifyWarnActions",
     "gameVoxNotifyRaids", "gameVoxNotifyRaidActions", "gameVoxNotifyAutoModDenied", "gameVoxNotifyAutoModAllowed",
@@ -149,7 +155,7 @@ PROFILE_EXCLUDED = [
     "gameVoxNotifyMalicious", "gameVoxNotifySuspicious", "gameVoxNotifyPermitGranted", "gameVoxNotifyPermitExpired",
     "gameVoxNotifyPermitRevoked", "gameVoxNotifyLearner", "gameVoxNotifyFollowArmed", "gameVoxNotifyFollowBlocked",
     "gameVoxNotifySilentBots", "gameVoxNotifyViewbotAlarm", "gameVoxNotifyFeedPatterns", "gameVoxNotifyStreamSummary", "gameVoxNotifyHateRaid", "gameVoxNotifyHateListed", "gameVoxNotifyBotList",
-    "gameVoxNotifyOffline", "gameVoxNotifyShieldMode", "gameVoxNotifyConfigChanges", "gameVoxNotifyUndo",
+    "gameVoxNotifyOffline", "gameVoxNotifyShieldMode", "gameVoxNotifyConfigChanges", "gameVoxNotifyUndo", "gameVoxNotifyModActions",
     "ntfyWebhookEnabled", "ntfyWebhookUrl", "ntfyToken", "ntfyMinPriority",
     "ntfyNotifyDeletions", "ntfyNotifyTimeouts", "ntfyNotifyBans", "ntfyNotifyWordFilter",
     "ntfyNotifyNuke", "ntfyNotifyWordSync", "ntfyNotifyWarns", "ntfyNotifyWarnActions",
@@ -158,7 +164,7 @@ PROFILE_EXCLUDED = [
     "ntfyNotifyMalicious", "ntfyNotifySuspicious", "ntfyNotifyPermitGranted", "ntfyNotifyPermitExpired",
     "ntfyNotifyPermitRevoked", "ntfyNotifyLearner", "ntfyNotifyFollowArmed", "ntfyNotifyFollowBlocked",
     "ntfyNotifySilentBots", "ntfyNotifyViewbotAlarm", "ntfyNotifyFeedPatterns", "ntfyNotifyStreamSummary", "ntfyNotifyHateRaid", "ntfyNotifyHateListed", "ntfyNotifyBotList",
-    "ntfyNotifyOffline", "ntfyNotifyShieldMode", "ntfyNotifyConfigChanges", "ntfyNotifyUndo",
+    "ntfyNotifyOffline", "ntfyNotifyShieldMode", "ntfyNotifyConfigChanges", "ntfyNotifyUndo", "ntfyNotifyModActions",
 ]
 SECRET_NAME_PARTS = ["apikey", "webhook", "token", "secret", "password"]
 RESERVED_PROFILE_NAMES = ["Relaxed", "Balanced", "Strict", "Under Attack", "Just Chatting"]
@@ -616,35 +622,49 @@ def build_translation(issue, values, root, elsewhere=None):
         result.problems.append("Pick one of the languages TwitchSentry has for chat messages." if chat
                                else "Pick one of the languages TwitchSentry has.")
 
-    english = clip(values.get("english"), MAX_TEXT)
-    current = clip(values.get("current"), MAX_TEXT)
-    suggestion = clip(values.get("suggestion"), MAX_TEXT)
-    why = clip(values.get("why"), 1000)
-    if not english:
-        result.problems.append("The English text is missing.")
-    if not suggestion:
-        result.problems.append("There is nothing under *What it should say*.")
-    elif current and suggestion == current:
-        result.problems.append("The suggestion is the same as what it says now.")
-    for label, text in (("The English text", english), ("What it should say", suggestion)):
-        if any(unicodedata.category(c) == "Cf" or (unicodedata.category(c) == "Cc" and c not in "\n\t") for c in text):
-            result.problems.append("*%s* holds an invisible character." % label)
+    # The relay sends the reason in a code block, where nothing in it is read as a mention.
+    why = clip(unfence(values.get("why")), 1000)
+    texts = translation_texts(values, result.problems)
+    for number, text in enumerate(texts, 1):
+        where = (" (text %d)" % number) if len(texts) > 1 else ""
+        if not text["english"]:
+            result.problems.append("The English text%s is missing." % where)
+        if not text["suggestion"]:
+            result.problems.append("There is nothing under *What it should say*%s." % where)
+        elif text["current"] and text["suggestion"] == text["current"]:
+            result.problems.append("The suggestion%s is the same as what it says now." % where)
+        for label, value in (("The English text", text["english"]), ("What it should say", text["suggestion"])):
+            if any(unicodedata.category(c) == "Cf" or (unicodedata.category(c) == "Cc" and c not in "\n\t") for c in value):
+                result.problems.append("*%s*%s holds an invisible character." % (label, where))
+        # The rules every install's language file keeps: what breaks them is never published.
+        why_not = text_problem(text["english"], text["suggestion"]) if text["english"] and text["suggestion"] else None
+        if why_not and why_not != "holds an invisible character":
+            result.problems.append("*What it should say*%s %s." % (where, why_not))
     if result.problems:
         return result
 
     # The same text in the same language is one decision, so a second ticket saying the same thing adds nothing.
     # One saying something else does: both wordings belong in front of whoever picks.
+    seconded, rivals = {}, []
     for other in elsewhere.translations:
-        if (other.get("issue") == issue["number"] or other.get("language") != code or other.get("english") != english
-                or other.get("target", "window") != target):
+        if other.get("issue") == issue["number"] or other.get("language") != code or other.get("target", "window") != target:
             continue
-        if other.get("suggestion") == suggestion:
-            result.same_as = other.get("issue")
-            return result
-        result.answered_differently = other.get("issue")
+        theirs = dict(feed_items(other))
+        for text in texts:
+            if text["english"] not in theirs:
+                continue
+            if theirs[text["english"]] == text["suggestion"]:
+                seconded.setdefault(text["english"], other.get("issue"))
+            elif other.get("issue") not in rivals:
+                rivals.append(other.get("issue"))
+    if seconded and len(seconded) == len(set(t["english"] for t in texts)):
+        result.same_as = next(iter(seconded.values()))
+        return result
+    texts = [t for t in texts if t["english"] not in seconded]
+    result.answered_differently = rivals[0] if rivals else None
 
     english_file = read_json(os.path.join(folder, "en.json"), {})
-    known = isinstance(english_file, dict) and english in english_file
+    unknown = [t["english"] for t in texts if not (isinstance(english_file, dict) and t["english"] in english_file)]
 
     number = issue["number"]
     document = {
@@ -653,36 +673,83 @@ def build_translation(issue, values, root, elsewhere=None):
         "submittedBy": issue["user"]["login"],
         "submittedAt": issue.get("created_at"),
         "language": code,
-        "english": english,
-        "suggestion": suggestion,
+        "texts": [dict((k, t[k]) for k in ("english", "current", "suggestion") if t[k]) for t in texts],
     }
     if chat:
         document["target"] = "chat"
-    if current:
-        document["current"] = current
     if why:
         document["why"] = why
     result.document = document
     # A folder per language: a language collects many fixes, each ticket its own file.
     result.path = "%s/%s/%d.json" % (FOLDER["translation"], code, number)
     result.title = ("Chat translation (%s) from #%d" if chat else "Translation (%s) from #%d") % (code, number)
-    result.ticket_title = title_with_code(issue.get("title"), "Chat translation" if chat else "Translation", code, english)
-    lines = ["**A %s fix** for `%s`, shared in #%d by %s." % ("chat message translation" if chat else "translation",
-                                                             code, number, issue["user"]["login"]), "",
-             "The English text:", fence(english)]
-    if current:
-        lines += ["What it says now:", fence(current)]
-    lines += ["What it should say:", fence(suggestion)]
+    result.ticket_title = title_with_code(issue.get("title"), "Chat translation" if chat else "Translation", code,
+                                          texts[0]["english"] if len(texts) == 1 else "%d texts" % len(texts))
+    kind = "chat message translation" if chat else "translation"
+    lines = ["**%s** for `%s`, shared in #%d by %s." % (
+        ("A %s fix" % kind) if len(texts) == 1 else ("%d %s fixes" % (len(texts), kind)), code, number, issue["user"]["login"]), ""]
+    shown = []
+    for n, text in enumerate(texts, 1):
+        part = (["**Text %d**" % n, ""] if len(texts) > 1 else []) + ["The English text:", fence(text["english"])]
+        if text["current"]:
+            part += ["What it says now:", fence(text["current"])]
+        part += ["What it should say:", fence(text["suggestion"])]
+        shown += part
+    # A pull request takes 65536 characters; the file holds every text either way.
+    if len("\n".join(shown)) > 40000:
+        shown = ["The texts are too many to show here: the file in this pull request has all %d." % len(texts), ""]
+    lines += shown
     if why:
         lines += ["Why:", fence(why)]
+    if seconded:
+        lines += ["%d other text(s) of the ticket are left out: #%s proposes them already, worded the same." % (
+            len(seconded), ", #".join(str(n) for n in sorted(set(seconded.values())))), ""]
     if result.answered_differently:
-        lines += ["**#%d wants something else for the same text.** Both are here to pick from; only one of them "
-                  "can end up in the language file." % result.answered_differently, ""]
-    lines.append("The English text is %s the published `%s`%s." % (
-        "in" if known else "**not** in", published,
-        "" if known else " - it may belong to a window newer than that file, or be copied inexactly"))
+        lines += ["**%s wants something else for the same text.** Both are here to pick from; only one of them "
+                  "can end up in the language file." % ", ".join("#%d" % n for n in rivals), ""]
+    if not unknown:
+        lines.append(("Every English text is in the published `%s`." if len(texts) > 1
+                      else "The English text is in the published `%s`.") % published)
+    elif len(texts) == 1:
+        lines.append("The English text is **not** in the published `%s` - it may belong to a window newer than that "
+                     "file, or be copied inexactly. Merged, it waits for the next publish of the language files instead "
+                     "of going out right away." % published)
+    else:
+        lines.append("%d of the English texts %s **not** in the published `%s` - they may belong to a window newer than "
+                     "that file, or be copied inexactly. Merged, they wait for the next publish of the language files "
+                     "instead of going out right away." % (len(unknown), "is" if len(unknown) == 1 else "are", published))
     result.summary = "\n".join(lines)
     return result
+
+
+def translation_texts(values, problems):
+    """The texts a translation ticket carries: the one in the form's own fields, and the list under *Several texts at
+    once*, which the settings window fills in."""
+    texts = []
+    english = clip(values.get("english"), MAX_TEXT)
+    suggestion = clip(values.get("suggestion"), MAX_TEXT)
+    current = clip(values.get("current"), MAX_TEXT)
+    if english or suggestion or current:
+        texts.append({"english": english, "current": current, "suggestion": suggestion})
+    raw = unfence(values.get("texts") or "").strip()
+    if raw:
+        try:
+            listed = json.loads(raw)
+        except ValueError as ex:
+            problems.append("*Several texts at once* is not the list the settings window writes (%s)." % printable(str(ex), 80))
+            listed = []
+        if not isinstance(listed, list) or not all(isinstance(t, dict) for t in listed):
+            problems.append("*Several texts at once* should be a list of texts, each with `english` and `suggestion`.")
+            listed = []
+        for item in listed:
+            values_of = [item.get(k) if isinstance(item.get(k), str) else "" for k in ("english", "current", "suggestion")]
+            texts.append({"english": clip(values_of[0], MAX_TEXT), "current": clip(values_of[1], MAX_TEXT),
+                          "suggestion": clip(values_of[2], MAX_TEXT)})
+    if not texts and not problems:
+        problems.append("There is no text in the ticket: fill in *The English text* and *What it should say*.")
+    if len(texts) > MAX_TEXTS:
+        problems.append("The ticket carries %d texts; one takes up to %d. Split it into several." % (len(texts), MAX_TEXTS))
+    return texts
 
 
 def fetch_attachment(url):
@@ -929,13 +996,12 @@ def accepted_comment(kind, number, pull, repo, path=None):
         next_step = ("The entries are weighed together with what other streamers sent, and the ones that hold up "
                      "go into the spam feed every TwitchSentry install receives.")
     elif kind == "language":
-        next_step = ("It is published into the language files on `main` by a pull request that mentions this "
-                     "ticket. Installs download it once the maintainer then publishes the language files to the "
-                     "`feed` branch, which every install reads.")
+        next_step = ("A file for a community language goes into the language files on the `feed` branch, which every "
+                     "install reads, within a few minutes; a comment here says when. One for a language the project "
+                     "translates itself waits for the maintainer to go through what it changes.")
     else:
-        next_step = ("The fix is published into the language files on `main` together with the other fixes for "
-                     "the language, by a pull request that mentions this ticket. It reaches every install once the "
-                     "maintainer then publishes the language files to the `feed` branch, which every install reads.")
+        next_step = ("The fix goes into the language files on the `feed` branch, which every install reads, within a "
+                     "few minutes; a comment here says when.")
     return "\n".join(["Thank you! %s was merged, so this is accepted: %s" % (merged, address), "", next_step])
 
 
@@ -1209,29 +1275,30 @@ def submissions_readme(repo):
     script's wording does."""
     lines = [
         "# Submissions", "",
-        "Spam wording, translation fixes and complete language files streamers shared from TwitchSentry, waiting "
-        "to be taken up. Accepted here is not shipped: nothing in this branch reaches an installation.", "",
+        "Spam wording, translation fixes and complete language files streamers shared from TwitchSentry. Nothing in "
+        "this branch reaches an installation by itself.", "",
         "| Folder | Shared through | Where it goes from here |",
         "|---|---|---|",
         "| `spam/` | ☰ → *Share With Others...*, spam wording from your lists | Weighed against what other streamers sent. "
         "What holds up is published in the [spam feed](https://github.com/%s/blob/main/Feed/README.md), which every "
         "installation picks up within about a quarter of an hour. |" % repo,
-        "| `translations/<code>/` | ☰ → *Report...*, *A translation* | One file per ticket, a folder per language. "
-        "Published into `Language/` on `main` together with the other fixes for that language. |",
+        "| `translations/<code>/` | ☰ → *Change Language*, *Improve This Translation...* | One file per ticket, a folder per language, one or "
+        "more texts in it. Published as soon as it is accepted. |",
         "| `languages/<code>.json`, `languages/chat/<code>.json` | ☰ → *Share With Others...*, a complete translation "
-        "file | One file per language, the newest accepted one. Published into `Language/` on `main`. |", "",
-        "**Published** means a pull request into `main` that brings the accepted text into the language files. It "
-        "mentions the tickets it carries. Merging it is not the last step: installations read their languages from "
-        "the [`feed` branch](https://github.com/%s/tree/feed), so the text reaches them once the maintainer has "
-        "published the language files there as well." % repo, "",
+        "file | One file per language, the newest accepted one. A community language is published as soon as it is "
+        "accepted; one the project translates itself waits for the maintainer to go through what it changes. |", "",
+        "**Published** means: the share workflow puts the accepted text into the language files on the "
+        "[`feed` branch](https://github.com/%s/tree/feed), which every installation reads, and says so on the ticket. "
+        "Language/applied.json there lists every ticket it published." % repo, "",
         "**How a file gets here:** the share form fills a ticket in, the ticket becomes a pull request into this "
         "branch, and merging it takes the submission up and closes the ticket. Editing the ticket updates its pull "
         "request; a ticket with a mistake in it is answered with what to correct instead.", "",
         "**Examples:** a file that opens with an `%s` field is test data from trying the share forms out, kept as "
         "an example. It is not a submission, and nothing takes it up." % EXAMPLE_FIELD, "",
         "**What was checked:** for spam wording, that every entry is one an installation would accept, and that "
-        "TwitchSentry does not already carry it. For a translation, that the language exists, and whether the "
-        "English text is one the settings window really shows. For a complete language file, that it parses and "
+        "TwitchSentry does not already carry it. For a translation, that the language exists, that each text keeps "
+        "the placeholders and line breaks of its English, and whether the English text is one the settings window "
+        "really shows. For a complete language file, that it parses and "
         "carries enough text to be one - not whether the wording is any good. Whether wording deserves to reach "
         "every channel is the judgement the merge stands for - that is the whole point of the wait.", "",
         "**Profiles are not collected here.** A profile changes nothing about TwitchSentry, so nobody has to take "

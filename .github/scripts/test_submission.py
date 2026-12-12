@@ -77,11 +77,13 @@ def profile_pairs(name="Small chat, strict links", purpose="For small English ch
 
 
 def translation_pairs(language="Deutsch (de)", english="Save", current="Speichern!", suggestion="Speichern", why="",
-                      where="The settings window"):
-    # where=None: a ticket opened before the form asked where the text shows.
+                      where="The settings window", texts=None):
+    # where=None: a ticket opened before the form asked where the text shows; texts=None: one from before the list.
+    several = [("Several texts at once", "```json\n%s\n```" % (texts if isinstance(texts, str) else json.dumps(texts))
+                if texts else "")] if texts is not None else []
     return ([("Where does the text show?", where)] if where is not None else []) + [
         ("Language", language), ("The English text", english), ("What it says now", current),
-        ("What it should say", suggestion), ("Why is it better?", why)]
+        ("What it should say", suggestion)] + several + [("Why is it better?", why)]
 
 
 def sample_language_file(count=25, prefix="Word"):
@@ -386,9 +388,68 @@ class Translations(unittest.TestCase):
         r = self.build()
         self.assertEqual(r.problems, [])
         self.assertEqual(r.document["language"], "de")
-        self.assertEqual(r.document["suggestion"], "Speichern")
+        self.assertEqual(r.document["texts"], [{"english": "Save", "current": "Speichern!", "suggestion": "Speichern"}])
         self.assertIn("is in the published", r.summary)
         self.assertEqual(r.path, "translations/de/42.json")
+
+    def test_several_texts_come_from_the_list_the_window_fills_in(self):
+        root = workspace(en={"Save": "Save", "Cancel": "Cancel", "Hello {user}": "Hello {user}"})
+        listed = [{"english": "Cancel", "suggestion": "Abbruch"}, {"english": "Hello {user}", "current": "Hi {user}",
+                                                                  "suggestion": "Hallo {user}"}]
+        r = s.build("translation", ticket("translation", translation_pairs(english="", current="", suggestion="",
+                                                                           texts=listed)), root)
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.document["texts"], [{"english": "Cancel", "suggestion": "Abbruch"},
+                                               {"english": "Hello {user}", "current": "Hi {user}", "suggestion": "Hallo {user}"}])
+        self.assertIn("**2 translation fixes**", r.summary)
+        self.assertIn("**Text 2**", r.summary)
+        self.assertIn("Every English text is in the published", r.summary)
+        self.assertEqual(r.ticket_title, "Translation (de): 2 texts")
+
+    def test_the_form_s_own_text_and_the_list_go_together(self):
+        r = self.build(texts=[{"english": "Cancel", "suggestion": "Abbrechen"}])
+        self.assertEqual([t["english"] for t in r.document["texts"]], ["Save", "Cancel"])
+        self.assertIn("1 of the English texts is **not** in the published", r.summary)
+
+    def test_a_text_that_loses_a_placeholder_is_refused(self):
+        r = self.build(english="Hello {user}", current="", suggestion="Hallo")
+        self.assertTrue(any("does not keep the placeholders" in p for p in r.problems), r.problems)
+
+    def test_each_text_of_a_list_is_named_in_what_is_wrong(self):
+        r = self.build(english="", current="", suggestion="", texts=[{"english": "Save", "suggestion": "Sichern"},
+                                                                     {"english": "Two\nlines", "suggestion": "Eine Zeile"}])
+        self.assertTrue(any("(text 2) lost the line break" in p for p in r.problems), r.problems)
+
+    def test_a_list_that_is_not_one(self):
+        for raw in ("not json", '{"english": "Save"}'):
+            r = self.build(english="", current="", suggestion="", texts=raw)
+            self.assertTrue(any("Several texts at once" in p for p in r.problems), (raw, r.problems))
+
+    def test_too_many_texts(self):
+        listed = [{"english": "T%d" % i, "suggestion": "U%d" % i} for i in range(s.MAX_TEXTS + 1)]
+        r = self.build(english="", current="", suggestion="", texts=listed)
+        self.assertTrue(any("Split it" in p for p in r.problems))
+
+    def test_a_ticket_the_relay_files_reads_as_the_window_sent_it(self):
+        # Relay/test/tickets.test.mjs holds the relay to writing exactly this file.
+        path = os.path.join(REPO_ROOT, "Relay", "test", "fixtures", "translation-ticket.md")
+        if not os.path.exists(path):
+            self.skipTest("the relay's source is not in this checkout")
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+        issue = {"number": 42, "state": "open", "body": body, "labels": [{"name": LABEL["translation"]}],
+                 "user": {"login": "ts-tickets"}, "created_at": "2026-12-08T12:00:00Z"}
+        r = s.build("translation", issue, workspace(en={"Save": "Save", "Two\nlines with ``` in": "Two\nlines with ``` in"}))
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.document["texts"], [{"english": "Save", "current": "Speichern!", "suggestion": "Speichern"},
+                                               {"english": "Two\nlines with ``` in", "suggestion": "Zwei\nZeilen mit ``` drin"}])
+        self.assertEqual((r.document["language"], r.document["why"]), ("de", "Reads better. @someone"))
+        self.assertNotIn("target", r.document)
+        self.assertIn("Every English text is in the published", r.summary)
+
+    def test_a_ticket_with_no_text_at_all(self):
+        r = self.build(english="", current="", suggestion="")
+        self.assertTrue(any("no text in the ticket" in p for p in r.problems), r.problems)
 
     def test_english_is_a_language_like_the_others(self):
         r = self.build(language="English (en)", english="Save", current="Save", suggestion="Save changes")
@@ -1028,6 +1089,16 @@ class NothingIsProposedTwice(WorkflowHarness):
         with open(created[created.index("--body-file") + 1], encoding="utf-8") as f:
             self.assertIn("**#18 wants something else for the same text.**", f.read())
 
+    def test_a_text_another_ticket_proposes_the_same_way_is_left_out_of_a_list(self):
+        waiting = {"path": "translations/de/18.json",
+                   "body": {"type": "translation", "issue": 18, "language": "de",
+                            "texts": [{"english": "Save", "suggestion": "Speichern"}]}}
+        issue = ticket("translation", translation_pairs(texts=[{"english": "Cancel", "suggestion": "Abbrechen"}]))
+        _, rec, _ = self.run_main(issue, self.waiting(waiting), workspace(en={"Save": "Save", "Cancel": "Cancel"}))
+        created = next(c for c in rec.calls if c[:3] == ["gh", "pr", "create"])
+        with open(created[created.index("--body-file") + 1], encoding="utf-8") as f:
+            self.assertIn("1 other text(s) of the ticket are left out: #18 proposes them already", f.read())
+
     def test_the_same_text_in_another_language_is_its_own_decision(self):
         waiting = {"path": "translations/18.json",
                    "body": {"type": "translation", "issue": 18, "language": "pt-BR", "english": "Save",
@@ -1154,7 +1225,8 @@ class AMergedSubmission(WorkflowHarness):
         with open(rec.calls[2][rec.calls[2].index("--body-file") + 1], encoding="utf-8") as f:
             body = f.read()
         self.assertIn("/blob/submissions/translations/de/42.json", body)
-        self.assertIn("published into the language files on `main`", body)
+        self.assertIn("language files on the `feed` branch", body)
+        self.assertIn("a comment here says when", body)
 
     def test_a_language_file_is_found_under_its_language_code(self):
         answer = '{"state": "OPEN", "labels": [{"name": "share: language"}]}'
@@ -1163,8 +1235,8 @@ class AMergedSubmission(WorkflowHarness):
         with open(rec.calls[2][rec.calls[2].index("--body-file") + 1], encoding="utf-8") as f:
             body = f.read()
         self.assertIn("/blob/submissions/languages/chat/nl.json", body)
-        self.assertIn("by a pull request that mentions this ticket.", body)
-        self.assertIn("publishes the language files to the `feed` branch", body, "merging into main alone reaches no install")
+        self.assertIn("A file for a community language goes into the language files on the `feed` branch", body)
+        self.assertIn("waits for the maintainer", body)
 
     def test_closing_it_without_merging_leaves_the_ticket_open(self):
         code, rec, _ = self.closed(self.pull(merged=False), [])
