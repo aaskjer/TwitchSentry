@@ -1,0 +1,18 @@
+{
+  "about": "English texts that were reworded, oldest first. lang-audit.ps1 -Rename moves each translation of the old wording to the new one and marks it in __check; a fix sent for the old wording lands on the new one. publish-feed.ps1 publishes this file to the feed branch, where the submissions workflow reads it.",
+  "window": [
+    {
+      "from": "Change at least one text first: pick it and write the better wording under What it should say.",
+      "to": "Change at least one text first: write the better wording into its box."
+    },
+    {
+      "from": "The texts of this language are not on this PC yet. Download it with ☰ → Change Language, then come back here. To improve another language, switch the window to it there.",
+      "to": "The texts of this language are not on this PC yet. Download it with ☰ → Change Language, then come back here."
+    },
+    {
+      "from": "'Keep A User History' writes each action into Settings/user-history.jsonl the moment it happens. 'Write To Streamer.bot User Variables' copies the history into each viewer's user variables, where Streamer.bot shows it and your other actions can read it: ts_bans, ts_timeouts, ts_deletes and ts_warns count what still counts, ts_history holds the entries as JSON. The copy is made once TwitchSentry has taken no action for half a minute, so a bot wave is never slowed down by it, and it stops again as soon as TwitchSentry acts.",
+      "to": "While the switch at the top is on, each action is written into Settings/user-history.jsonl the moment it happens. 'Write To Streamer.bot User Variables' copies the history into each viewer's user variables, where Streamer.bot shows it and your other actions can read it: ts_bans, ts_timeouts, ts_deletes and ts_warns count what still counts, ts_history holds the entries as JSON. The copy is made once TwitchSentry has taken no action for half a minute, so a bot wave is never slowed down by it, and it stops again as soon as TwitchSentry acts."
+    }
+  ],
+  "chat": []
+}
