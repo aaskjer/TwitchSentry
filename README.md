@@ -13,15 +13,16 @@ the GitHub and Twitch keys live only in this Worker's secrets.
 | `POST /v1/retract` | installations | `{install, version, retract: [{id, category?}]}`: an action the streamer undid |
 | `POST /v1/remove` | the removal workflow | `{names, issue, by}` with `Authorization: Bearer <REMOVAL_KEY>`; written to the branch before it answers |
 | `POST /v1/ticket` | settings windows | `{install, version, kind, area, title, detail, setup?, log?}`: a bug or an idea from somebody without a GitHub account, filed as an issue |
+| `POST /v1/translation` | settings windows | `{install, version, target, language, languageName?, texts: [{english, current?, suggestion}], why?}`: translation fixes from somebody without a GitHub account, filed as a share ticket |
 | `GET /v1/health` | anyone | version, last commit, counts, which secrets are set, the second witness's files and errors |
 
 `category` is `spam`, `lurkbot` or `botwave`; `install` is a random version 4 UUID an installation keeps.
 
 ## Tickets without a GitHub account
 
-The settings window's ticket form can send a bug or an idea here instead of opening GitHub. The Worker files it as
-an issue, laid out like GitHub's own forms so the label workflow finds the part it is about, and marked with the
-label `via relay`. It answers `{ok, number, url}`.
+The settings window's ticket form can send a bug, an idea or translation fixes here instead of opening GitHub. The
+Worker files it as an issue, laid out like GitHub's own forms so the workflows read it as they read those, and marked
+with the label `via relay`. It answers `{ok, number, url}`.
 
 - **Tickets have an account of their own.** The secret `TICKET_TOKEN` is a classic token (`public_repo`) of
   [TicketRelay](https://github.com/TicketRelay), an account that does nothing else and is a collaborator here, so
@@ -40,8 +41,14 @@ label `via relay`. It answers `{ok, number, url}`.
 - Nothing of a ticket is stored in D1, only the counters of the limits, under salted hashes of the network and of
   the installation. The installation's hash is made apart from the bot list's, so it matches nothing kept about
   reports, and the id never reaches the issue.
-- Removals from the bot list and translations never come this way: a workflow acts on those, so they need the
-  GitHub form and the account behind it.
+- **A translation** is filed as share-translation.yml lays its ticket out, labelled `share: translation` and
+  `via relay`, its texts in one JSON block, so the submissions workflow takes it like any other: a pull request into
+  the `submissions` branch, published only once the maintainer merges it. `target` is `window` or `chat`, `language`
+  a language code; up to 100 texts of 2000 characters each, and an issue of 60000 at most. A text is kept exactly but
+  for its line endings, because its English has to match the window's: one holding a control or zero-width character
+  is refused, not cleaned. Translations count as tickets.
+- Removals from the bot list never come this way: a workflow acts on those, so they need the GitHub form and the
+  account behind it.
 - The variable `TICKETS_OFF = "1"` (dashboard, no deploy needed) switches the route off, as does taking the secret
   away; it then answers 503 and `health` shows `configured.tickets` as false.
 

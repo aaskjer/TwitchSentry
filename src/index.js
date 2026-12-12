@@ -2,7 +2,7 @@
 // It also files the tickets of whoever has no GitHub account.
 
 import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual } from "./rules.js";
-import { TICKET_LIMITS, parseTicket, issueOf, ticketsConfigured } from "./tickets.js";
+import { TICKET_LIMITS, parseTicket, issueOf, parseTranslation, issueOfTranslation, ticketsConfigured } from "./tickets.js";
 import * as store from "./store.js";
 import { publish } from "./publish.js";
 import { createIssue } from "./github.js";
@@ -101,15 +101,16 @@ async function retract(env, request) {
   return reply(200, { ok: true, retracted, ignored: parsed.ignored });
 }
 
-// A bug or an idea from a settings window, filed as an issue by the tickets' own account. Nothing of it is stored here.
-async function ticket(env, request) {
+// A bug, an idea or a translation from a settings window, filed as an issue by the tickets' own account. Nothing of it is
+// stored here, and all three share one count.
+async function ticket(env, request, parse = parseTicket, issue = issueOf) {
   if (!ticketsConfigured(env)) return refuse(503, "tickets are not taken here at the moment");
   const now = clock(env, request);
   const who = await sender(env, request, now);
   if (who.response) return who.response;
   const read = await readJson(request);
   if (read.error) return refuse(read.status, read.error);
-  const parsed = parseTicket(read.body);
+  const parsed = parse(read.body);
   if (parsed.error) return refuse(400, parsed.error);
 
   // The network's count comes first, then the installation's: one over its limit never uses up what others share.
@@ -130,7 +131,7 @@ async function ticket(env, request) {
 
   let made;
   try {
-    made = await createIssue(env, issueOf(parsed));
+    made = await createIssue(env, issue(parsed));
   } catch (err) {
     made = { error: String(err && err.message ? err.message : err) };
   }
@@ -255,6 +256,7 @@ export default {
         case "POST /v1/retract": return await retract(env, request);
         case "POST /v1/remove": return await remove(env, request);
         case "POST /v1/ticket": return await ticket(env, request);
+        case "POST /v1/translation": return await ticket(env, request, parseTranslation, issueOfTranslation);
       }
       if (env.TEST_MODE === "1" && route === "POST /__test/publish") {
         const read = await readJson(request);

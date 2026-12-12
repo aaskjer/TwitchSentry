@@ -11,6 +11,11 @@ export const TICKET_LIMITS = {
   log: 4000,
   setup: 3000,
   wrapAt: 110,
+  // A translation: share-translation.yml's limits, and what a GitHub issue body takes with room to spare.
+  texts: 100,
+  text: 2000,
+  why: 1000,
+  translationBody: 60000,
 };
 
 // The label that marks a ticket nobody can be asked back about.
@@ -45,13 +50,21 @@ function oneLine(value) {
   return block(value).replace(/\s+/g, " ").trim();
 }
 
-export function parseTicket(body) {
+// What every ticket names: the release it was sent from, and the installation's random id, which counts its tickets of the
+// day and never reaches the issue.
+function sentFrom(body) {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return { error: "body is not a JSON object" };
   const version = typeof body.version === "string" ? body.version : "";
   if (!VERSION_RE.test(version)) return { error: "version is not a TwitchSentry release tag" };
-  // The installation's random id counts its tickets of the day and never reaches the issue.
   const install = typeof body.install === "string" ? body.install.toLowerCase() : "";
   if (!INSTALL_RE.test(install)) return { error: "install is not a version 4 UUID" };
+  return { version, install };
+}
+
+export function parseTicket(body) {
+  const from = sentFrom(body);
+  if (from.error) return from;
+  const { version, install } = from;
   const kind = typeof body.kind === "string" && KINDS.has(body.kind) ? body.kind : null;
   if (!kind) return { error: "kind is neither bug nor idea" };
 
@@ -111,4 +124,80 @@ export function issueOf(ticket) {
   parts.push("---", "",
     `Sent from the settings window of TwitchSentry ${ticket.version} without a GitHub account: whoever wrote it cannot be asked back here and reads the answer on this page.`);
   return { title: ticket.title, body: parts.join("\n") + "\n", labels: [kind.label, VIA_LABEL] };
+}
+
+// ---- Translations: share-translation.yml's form, filled in by the relay. The submissions workflow reads the ticket by
+// its questions and skips what stands above the first one, and checks the texts as it checks any other ticket. ----
+
+export const TRANSLATION_LABEL = "share: translation";
+const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+const LANGUAGE_NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} ().'-]{0,59}$/u;
+// A text is kept exactly, because its English has to match the window's: only a line ending is unified. Anything unseen
+// but a line break or a tab is refused instead of removed.
+const HIDDEN = new RegExp("[" + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff]]
+  .map(range => range.map(code => "\\u" + code.toString(16).padStart(4, "0")).join("-")).join("") + "]");
+const NO_RESPONSE = "_No response_";
+
+function exact(value) {
+  return typeof value === "string" ? value.replace(/\r\n?/g, "\n") : "";
+}
+
+export function parseTranslation(body) {
+  const from = sentFrom(body);
+  if (from.error) return from;
+  const target = body.target === undefined || body.target === "window" ? "window" : body.target === "chat" ? "chat" : null;
+  if (!target) return { error: "target is neither window nor chat" };
+  const language = typeof body.language === "string" ? body.language : "";
+  if (!LANGUAGE_RE.test(language)) return { error: "language is not a language code" };
+  const named = oneLine(body.languageName);
+  const languageName = LANGUAGE_NAME_RE.test(named) ? named : "";
+  if (!Array.isArray(body.texts) || body.texts.length === 0) return { error: "texts is not a list of texts" };
+  if (body.texts.length > TICKET_LIMITS.texts) return { error: `one ticket takes up to ${TICKET_LIMITS.texts} texts` };
+
+  const texts = [];
+  for (const [i, item] of body.texts.entries()) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return { error: `text ${i + 1} is not an object` };
+    const text = { english: exact(item.english), current: exact(item.current), suggestion: exact(item.suggestion) };
+    if (!text.english.trim() || !text.suggestion.trim()) return { error: `text ${i + 1} needs english and suggestion` };
+    for (const [key, value] of Object.entries(text)) {
+      if (value.length > TICKET_LIMITS.text) return { error: `text ${i + 1}: ${key} is too long` };
+      if (HIDDEN.test(value)) return { error: `text ${i + 1}: ${key} holds an invisible character` };
+    }
+    texts.push(text);
+  }
+  const why = block(body.why);
+  if (why.length > TICKET_LIMITS.why) return { error: "why is too long" };
+  const parsed = { ...from, target, language, languageName, texts, why };
+  if (issueOfTranslation(parsed).body.length > TICKET_LIMITS.translationBody)
+    return { error: "too much for one ticket; send the texts in two" };
+  return parsed;
+}
+
+function fencedAs(info, text) {
+  const longest = (text.match(/`+/g) || []).reduce((n, run) => Math.max(n, run.length), 0);
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}${info}\n${text}\n${fence}`;
+}
+
+export function issueOfTranslation(t) {
+  const chat = t.target === "chat";
+  // One text per line of JSON: a line break in a text is \n there, so no line in the block can be read as a question.
+  const listed = JSON.stringify(t.texts.map(x => (x.current ? { english: x.english, current: x.current, suggestion: x.suggestion }
+                                                            : { english: x.english, suggestion: x.suggestion })), null, 2);
+  const first = t.texts.length === 1 ? oneLine(t.texts[0].english).slice(0, 80) : `${t.texts.length} texts`;
+  const body = [
+    `_Sent from the settings window of TwitchSentry ${t.version} without a GitHub account: whoever sent it cannot be asked back here and reads the answer on this page._`, "",
+    "### Where does the text show?", "", chat ? "A chat message" : "The settings window", "",
+    "### Language", "", t.languageName ? `${t.languageName} (${t.language})` : `(${t.language})`, "",
+    "### The English text", "", NO_RESPONSE, "",
+    "### What it says now", "", NO_RESPONSE, "",
+    "### What it should say", "", NO_RESPONSE, "",
+    "### Several texts at once", "", fencedAs("json", listed), "",
+    "### Why is it better?", "", t.why ? fenced(t.why) : NO_RESPONSE, "",
+  ];
+  return {
+    title: `${chat ? "Chat translation" : "Translation"} (${t.language}): ${first || "texts"}`,
+    body: body.join("\n"),
+    labels: [TRANSLATION_LABEL, VIA_LABEL],
+  };
 }
