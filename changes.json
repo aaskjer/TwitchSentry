@@ -1,43 +1,8 @@
 {
  "schema": 1,
- "version": 60,
- "since": 52,
+ "version": 61,
+ "since": 56,
  "changes": [
-  {
-   "v": 53,
-   "at": "2026-12-04T17:42:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076701157",
-   "login": "aucfy54",
-   "reports": 1
-  },
-  {
-   "v": 54,
-   "at": "2026-12-04T18:28:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076704565",
-   "login": "zcpvp85",
-   "reports": 1
-  },
-  {
-   "v": 55,
-   "at": "2026-12-04T19:20:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076701159",
-   "login": "yfumb07",
-   "reports": 1
-  },
-  {
-   "v": 56,
-   "at": "2026-12-05T13:52:38Z",
-   "op": "remove",
-   "category": "spam",
-   "id": "1612453147",
-   "why": "gone"
-  },
   {
    "v": 57,
    "at": "2026-12-06T15:18:38Z",
@@ -70,6 +35,15 @@
    "category": "lurkbot",
    "id": "1076699858",
    "why": "gone"
+  },
+  {
+   "v": 61,
+   "at": "2026-12-12T17:18:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076704595",
+   "login": "yvqnl04",
+   "reports": 1
   }
  ]
 }
