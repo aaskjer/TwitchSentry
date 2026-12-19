@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 63,
- "updated": "2026-12-19T17:38:38Z",
+ "version": 64,
+ "updated": "2026-12-19T17:48:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -141,6 +141,16 @@
    "reports": 1,
    "first": "2026-11-28",
    "last": "2026-11-28",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076702649",
+   "login": "ghlcm37",
+   "reports": 1,
+   "first": "2026-12-19",
+   "last": "2026-12-19",
    "reasons": [
     "known_day"
    ]
