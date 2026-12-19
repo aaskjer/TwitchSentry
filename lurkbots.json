@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 62,
- "updated": "2026-12-12T18:40:38Z",
+ "version": 63,
+ "updated": "2026-12-19T17:38:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -61,6 +61,16 @@
    "reports": 1,
    "first": "2026-10-19",
    "last": "2026-10-19",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076701149",
+   "login": "czdbn68",
+   "reports": 1,
+   "first": "2026-12-19",
+   "last": "2026-12-19",
    "reasons": [
     "known_day"
    ]
