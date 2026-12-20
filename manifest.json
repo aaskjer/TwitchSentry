@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated": "2026-12-12T23:21:33Z",
-  "commit": "e00a94226690008bcf01e19601d58aea55436aa7",
+  "generated": "2026-12-20T02:49:51Z",
+  "commit": "ff37c910911c9214b4118ca7594a8b3e6f075d8d",
   "files": {
     "spam.json": {
       "version": 13,
@@ -9,70 +9,70 @@
       "size": 8285
     },
     "Language/de.json": {
-      "version": 17,
-      "sha256": "abcb5016a8130f99dfe063c713e6c9e2f884c5106e33c69d28b69b8f9abcb84e",
-      "size": 525171,
-      "minClient": "v4.1.0-beta.4"
+      "version": 18,
+      "sha256": "fc907e5c7a5068b3a4cbe9100409b7817935958404c29658b94aa541da8f7d75",
+      "size": 539475,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/en.json": {
-      "version": 18,
-      "sha256": "eff21a501aa1d1785859f649cc878602b2a0d9a3442081b587158d7f77c61ef4",
-      "size": 487792,
-      "minClient": "v4.1.0-beta.4"
+      "version": 19,
+      "sha256": "bdb48594aabb6ee348aa30e6fc2cee628a5a957d285f929d42cdcf5b8ca114a4",
+      "size": 501150,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/es.json": {
-      "version": 16,
-      "sha256": "1dd2f16d577b2dc27fc3630200ec86e1b4533cd6f2c9f2f6b628d6d0bdd4d064",
-      "size": 520259,
-      "minClient": "v4.1.0-beta.4"
+      "version": 17,
+      "sha256": "24c2784957e1184d4552fac10f24e362d47020cf1d91fbf3bcf8245187d7efd7",
+      "size": 534283,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/fr.json": {
-      "version": 16,
-      "sha256": "8aa0e566af63e2562d5fa8407197f38a3d2a93a2df982bc897e3810bae8bcaf8",
-      "size": 532007,
-      "minClient": "v4.1.0-beta.4"
+      "version": 17,
+      "sha256": "1736a75cfd65988399c780775b855f14d586a22479f23de9ba7ac310ed4e487c",
+      "size": 546254,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/nl.json": {
-      "version": 8,
-      "sha256": "616cbcdb1df2e1b4a11a06a4d6226c33484eb1c47deb466b87c45de704ed7507",
-      "size": 587790,
-      "minClient": "v4.1.0-beta.4"
+      "version": 9,
+      "sha256": "7559a1927d30feaea122b675fc65e99aa7da03b0e9a0a0caec395f12d3d64690",
+      "size": 601282,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/pt-BR.json": {
-      "version": 16,
-      "sha256": "3c8a9348c40051296043d4049c02e71fe5052e022732384c3972cedcd91341ec",
-      "size": 515114,
-      "minClient": "v4.1.0-beta.4"
+      "version": 17,
+      "sha256": "8a0422a60098be1716a51809000da6385fcf3d49d38276fa77e961eac53461fd",
+      "size": 528905,
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/Chat/de.json": {
       "version": 3,
       "sha256": "677291266b8c0f44344effc1939b64054fa5d5a447ec3ba9b4d421175af611fb",
       "size": 18724,
-      "minClient": "v4.1.0-beta.4"
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/Chat/en.json": {
       "version": 3,
       "sha256": "c523c287400112345f9adf2e653d29cbce6c62df8b03c004827650c88b63b14a",
       "size": 17581,
-      "minClient": "v4.1.0-beta.4"
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/Chat/es.json": {
       "version": 3,
       "sha256": "3a62c5d778b540fe0507b879844b820d95ddaf02c866bf60a55238284f52ce01",
       "size": 18523,
-      "minClient": "v4.1.0-beta.4"
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/Chat/fr.json": {
       "version": 3,
       "sha256": "52b99115fa5ae798d65d5a18b12673dd28430d88b29e845dde7c4fed3469e38a",
       "size": 18958,
-      "minClient": "v4.1.0-beta.4"
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/Chat/pt-BR.json": {
       "version": 3,
       "sha256": "142a5ddc4ed44707365f2cf1d956bb990e3c04448f1e22d4a169ad37cbea9ed6",
       "size": 18401,
-      "minClient": "v4.1.0-beta.4"
+      "minClient": "v4.1.0-beta.5"
     },
     "Language/v4.1.0-beta.2/de.json": {
       "version": 15,
@@ -205,6 +205,72 @@
       "sha256": "142a5ddc4ed44707365f2cf1d956bb990e3c04448f1e22d4a169ad37cbea9ed6",
       "size": 18401,
       "minClient": "v4.1.0-beta.3"
+    },
+    "Language/v4.1.0-beta.4/de.json": {
+      "version": 17,
+      "sha256": "abcb5016a8130f99dfe063c713e6c9e2f884c5106e33c69d28b69b8f9abcb84e",
+      "size": 525171,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/en.json": {
+      "version": 18,
+      "sha256": "eff21a501aa1d1785859f649cc878602b2a0d9a3442081b587158d7f77c61ef4",
+      "size": 487792,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/es.json": {
+      "version": 16,
+      "sha256": "1dd2f16d577b2dc27fc3630200ec86e1b4533cd6f2c9f2f6b628d6d0bdd4d064",
+      "size": 520259,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/fr.json": {
+      "version": 16,
+      "sha256": "8aa0e566af63e2562d5fa8407197f38a3d2a93a2df982bc897e3810bae8bcaf8",
+      "size": 532007,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/nl.json": {
+      "version": 8,
+      "sha256": "616cbcdb1df2e1b4a11a06a4d6226c33484eb1c47deb466b87c45de704ed7507",
+      "size": 587790,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/pt-BR.json": {
+      "version": 16,
+      "sha256": "3c8a9348c40051296043d4049c02e71fe5052e022732384c3972cedcd91341ec",
+      "size": 515114,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/Chat/de.json": {
+      "version": 3,
+      "sha256": "677291266b8c0f44344effc1939b64054fa5d5a447ec3ba9b4d421175af611fb",
+      "size": 18724,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/Chat/en.json": {
+      "version": 3,
+      "sha256": "c523c287400112345f9adf2e653d29cbce6c62df8b03c004827650c88b63b14a",
+      "size": 17581,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/Chat/es.json": {
+      "version": 3,
+      "sha256": "3a62c5d778b540fe0507b879844b820d95ddaf02c866bf60a55238284f52ce01",
+      "size": 18523,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/Chat/fr.json": {
+      "version": 3,
+      "sha256": "52b99115fa5ae798d65d5a18b12673dd28430d88b29e845dde7c4fed3469e38a",
+      "size": 18958,
+      "minClient": "v4.1.0-beta.4"
+    },
+    "Language/v4.1.0-beta.4/Chat/pt-BR.json": {
+      "version": 3,
+      "sha256": "142a5ddc4ed44707365f2cf1d956bb990e3c04448f1e22d4a169ad37cbea9ed6",
+      "size": 18401,
+      "minClient": "v4.1.0-beta.4"
     }
   }
 }
