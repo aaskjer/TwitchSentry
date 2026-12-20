@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 13,
-  "updated": "2026-12-12",
+  "version": 14,
+  "updated": "2026-12-20",
   "about": "Block-list entries TwitchSentry hands to every install's Machine Learning/spam.json, each exactly once. \"shipped\" names what releases shipped as built-in defaults: those are never handed over, and a share ticket does not offer them.",
   "lists": {
     "spamDomains": [
@@ -142,7 +142,8 @@
       "v4.1.0-beta.1",
       "v4.1.0-beta.2",
       "v4.1.0-beta.3",
-      "v4.1.0-beta.4"
+      "v4.1.0-beta.4",
+      "v4.1.0-beta.5"
     ],
     "lists": {
       "spamDomains": [
