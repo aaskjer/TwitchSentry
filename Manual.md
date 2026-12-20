@@ -1170,7 +1170,7 @@ A message in here that is not clean after all slipped past the filters, and the 
 
 <img width="926" alt="Manual" src="Utilities/screenshots/manual.png" />
 
-Five tabs. **Getting Started** has five first steps, with a link to their page where they have one, a pointer to the [welcome questions](#first-run), and what to do when something goes wrong. **Pages** holds the longer explanation behind every card with a **?** in its corner, page by page in the order of the sidebar. **Terms** explains the words the window uses, from *Score* to *Shield Mode*, A to Z with a filter, and links each one to the page and card it belongs to. **Commands** lists every [chat command](#chat-commands). **Deck Buttons** lists every argument a [deck key](#deck-buttons) or the OBS dock can send, each with the values it takes: the modules, the profiles (yours as well), the exemptions, the Always Allowed switches, where alerts go and the placeholders for a key's title.
+Six tabs. **Getting Started** has five first steps, with a link to their page where they have one, a pointer to the [welcome questions](#first-run), and what to do when something goes wrong. **Pages** holds the longer explanation behind every card with a **?** in its corner, page by page in the order of the sidebar. **Terms** explains the words the window uses, from *Score* to *Shield Mode*, A to Z with a filter, and links each one to the page and card it belongs to. **Commands** lists every [chat command](#chat-commands). **Deck Buttons** lists every argument a [deck key](#deck-buttons) or the OBS dock can send, each with the values it takes: the modules, the profiles (yours as well), the exemptions, the Always Allowed switches, where alerts go and the placeholders for a key's title. **Custom Triggers** lists every [custom trigger](#custom-triggers) by its sub-menu, with the arguments it hands over and what they hold.
 
 <img width="926" alt="Manual, Terms tab" src="Utilities/screenshots/manual-terms.png" />
 
@@ -1515,6 +1515,130 @@ So a command switched off by hand in Streamer.bot comes back on while its switch
 | `!hateraid [on\|off]` | Locks the chat down as [Hate Raid Protection](#hate-raid-protection) does in a hate raid, or lifts the lockdown. Without on or off, it toggles |
 | `!antiraid [on\|off]` | Arms [Raid Protection](#raid-protection) as an incoming raid does, or disarms it. Without on or off, it toggles |
 | `!followwave [on\|off]` | Arms [Follow Wave Protection](#follow-wave-protection) as a follow wave does, or disarms it. Without on or off, it toggles |
+
+---
+
+# Custom triggers
+
+Streamer.bot lists TwitchSentry's triggers under **Custom → TwitchSentry** when it adds a trigger to an action. With one, your own actions follow what TwitchSentry does, such as a sound on every ban, an OBS scene for a lockdown or a message to your Discord when a vote passes. They fire whatever the [notification](#notifications) switches say, and an action of yours never holds TwitchSentry up. In a sub-action, an argument is used as `%tsUser%`; in C#, as `args["tsUser"]`. The settings window lists the same on the [Manual page](#manual), tab **Custom Triggers**.
+
+<img width="926" alt="Manual, Custom Triggers tab" src="Utilities/screenshots/manual-custom-triggers.png" />
+
+**Every trigger** hands over these, besides Streamer.bot's own (`triggerName` is *Custom Code Event*, `triggerCategory` *Custom*):
+
+| Argument | Holds |
+|---|---|
+| `tsEvent` | The trigger's event name, such as `tsUserBanned` |
+| `tsModule` | Where it came from, by its inner name: `SpamFilter`, `LinkFilter`, `MessageFilter`, `WordFilter`, `RaidProtection`, `HateRaidProtection`, `FollowWaveProtection`, `SilentBotProtection` (also for the Viewbot Alarm), `BotList`, `OfflineProtection`, `StreamSummary`, `AutoMod`, `TwitchWarn`, `Permit`, `CheckLink`, `Vote`, `SpamLearner`, `ChatCommands`, `Moderators`, `UserHistory`, `Deck` or `Settings` |
+| `tsModuleName` | The same as the window names it: *Spam Scoring*, *Link Filter*, *Voting*, *Deck Buttons* and so on |
+| `tsTestMode` | `True` while [test mode](#test-mode) runs, else `False` |
+
+**A viewer**, where the trigger is about one, comes twice:
+
+| Argument | Holds |
+|---|---|
+| `tsUser` | The name as TwitchSentry knows it |
+| `tsUserLogin` | The login in small letters. Empty when the name is a display name in another script |
+| `tsUserId` | The Twitch user id. Empty where the module does not know it, noted below |
+| `user`, `userName`, `userId` | The same three under Streamer.bot's own names, so a sub-action aimed at the user (Add User to Group, for example) finds them. Each is left out when it is empty |
+
+**The triggers that come from a notification** carry its text as well: `tsDetail` holds it whole, and each line *Label: value* also comes as an argument of its own, `Viewers: 120` as `tsViewers`. A line whose name another argument already has stays in `tsDetail` only. `tsAction` is the notification's word in small letters, such as `armed` or `permit_self`. Where it names a number of accounts instead of one viewer, `tsCount` holds the number; where it names one viewer, `tsCount` is 1. The tables below list the lines each one has; one in brackets is there only sometimes.
+
+### Moderation
+
+Each fires once per viewer, after Twitch accepted the action, and in test mode for what test mode held back (`tsTestMode` `True`). A wave of 30 bans fires *User Banned* 30 times.
+
+| Trigger | Fires when | Arguments |
+|---|---|---|
+| Message Deleted | TwitchSentry deleted a message | Viewer (`tsUser` is the name shown, `tsUserId` empty), `tsMessageId`; `tsAction` `delete` |
+| User Timed Out | …timed a viewer out | Viewer, `tsSeconds` (the length), `tsReason`, `tsMessage` (the message it acted on, where there is one), `tsWaveSize`; `tsAction` `timeout` |
+| User Banned | …banned a viewer | As User Timed Out, `tsSeconds` 0; `tsAction` `ban` |
+| User Restricted | …restricted a viewer | As User Banned; `tsAction` `restrict` |
+| User Monitored | …put a viewer under monitoring | As User Banned; `tsAction` `monitor` |
+| User Warned | …gave a Twitch warning | Viewer (`tsUserId` empty), `tsReason` (the warning's text); `tsAction` `warn` |
+| User Blocked | …blocked an account | As User Banned; `tsAction` `block` |
+| Any Action | With each of the seven above | The same arguments; `tsAction` says which |
+| Action Undone | `!tsundo`, a deck button or the Action Log took an action back | Viewer (`tsUserId` empty for a wave), `tsUndoneAction` (`timeout`, `ban`, `restrict`, `monitor` or `block`), `tsReason` (the action's own), `tsModerator` (a moderator's name, `deck button` or `settings window`), `tsWaveSize`; `tsModule` is where the action came from; `tsAction` `undo` |
+| Action Refused | Twitch refused an action | Viewer or `tsCount`, `tsAction` (such as `ban_refused`), `tsRefusedAction` (`ban`), and the lines of the module's notification |
+| Nuke | `!nuke` removed messages | `tsModerator`, `tsPhrase`, `tsLookedBack` (`60s`), `tsMessages` (how many), `tsAccounts` (their names, 25 at most). Each account also fires User Timed Out or Message Deleted |
+| Moderator Action | A moderator acted on a viewer in Twitch, outside TwitchSentry | Viewer, `tsAction` (`ban`, `timeout`, `unban`, `untimeout`, `delete` or `warn`), `tsModerator`, (`tsDuration`), (`tsReason`), (`tsSharedChat`), (`tsMessage`) |
+
+`tsWaveSize` is 1, or the number of accounts acted on together. `tsMessageId` is empty for everything but Message Deleted.
+
+### Raids And Waves
+
+| Trigger | Arguments |
+|---|---|
+| Raid Protection Armed | `tsRaider`; from a raid `tsViewers` and `tsWindow` (`120s`), armed by hand `tsModerator` and `tsWindow` |
+| Raid Protection Disarmed | `tsRaider`, `tsReason` (`Raid window expired` or `Disarmed by` *name*), `tsByHand` (`True`/`False`) |
+| Hate Raid Lockdown Started | (`tsCount`, the accounts acted on), `tsTriggers` (the signals), `tsArrivals`, (`tsAccounts`), `tsShieldMode`, (`tsChatModes`), (`tsQueuesPaused`), (`tsChat`), (`tsRaider`) |
+| Hate Raid Lockdown Lifted | `tsLifted` (why), `tsLasted` (`12 min`), (`tsShieldMode`), (`tsChatModesLifted`), (`tsQueuesResumed`) |
+| Hate Listed Account | Viewer, `tsAction` (`report`, `monitored`, `block`, `ban` or `restrict`), `tsList`, `tsSeen` (where the account showed up). Anything but a report also fires its moderation trigger |
+| Follow Wave Armed | From a wave: viewer (the follow that tipped it), `tsAccounts` (`12 in 60s`), `tsThreshold`; armed by hand: `tsModerator`, `tsWindow` |
+| Follow Wave Disarmed | `tsReason` (`Wave window expired` or `Disarmed by` *name*), `tsByHand` |
+| Shield Mode On | `tsRaisedFor`; `tsModule` is Raid, Follow Wave or Hate Raid Protection; `tsAction` `shield_on` |
+| Shield Mode Off | `tsLifted`; `tsAction` `shield_off` |
+| Viewbot Alarm Started | `tsCount` (the viewers it rose by), `tsViewers` (`100 → 140 within 3 min`), `tsInChat` (`12 → 13`), `tsRaid`, `tsEvidence` (the evidence file) |
+| Viewbot Alarm Over | `tsCount` (the viewers it fell by), `tsViewers` (`140 at the peak → 100`), `tsLasted`, `tsInChat`, `tsEvidence` |
+| Silent Bots Found | One account: viewer; several: `tsCount` and `tsAccounts`. `tsCreated` (the days the accounts were made), `tsTriggers`; `tsAction` `sb_report` or `sb_ban`. A ban also fires User Banned |
+
+### AutoMod
+
+| Trigger | Arguments |
+|---|---|
+| Held Message Allowed | Viewer, `tsCategory`, `tsLevel`, `tsAllowedBy`, `tsMessage`; for a restricted account `tsLowTrustStatus` instead of category and level |
+| Held Message Denied | Viewer and the lines of the module that denied it: from AutoMod `tsCategory`, `tsLevel`, `tsMessage`; from the Link Filter `tsLinks`, `tsTriggers`, `tsMessage`, (`tsSharedChat`); `tsAction` such as `automod_deny` or `deny` |
+| Restricted User Blocked | Viewer, `tsLowTrustStatus`, `tsMessage` |
+| Ban Evader Caught | Viewer, `tsAction` (`evader_ban`, `evader_restrict` or `evader_report`), `tsTriggers`, `tsLowTrustStatus`, `tsMessage` |
+| Unban Request | Viewer, `tsRequest` (the request's text), `tsWhatTwitchSentryHas` (what the account did here) |
+
+In test mode, Held Message Allowed and Denied carry only the viewer and `tsReason`, with `tsAction` `allow` or `deny`.
+
+### Links And Permits
+
+| Trigger | Arguments |
+|---|---|
+| Link Malicious, Link Suspicious | Viewer (who asked), `tsURL`, `tsFlaggedBy`, `tsVirusTotal` (`3 malicious, 1 suspicious`), (`tsIPQualityScore`), `tsMessage`, `tsScan` |
+| Permit Granted | Viewer, `tsDuration` (`60s`), and `tsModerator` (a name or `deck button`) or `tsGrantedBy` (Channel Points); `tsAction` `permit_grant` or `permit_self` |
+| Permit Expired | Viewer, `tsLasted`, `tsEnded` |
+| Permit Revoked | One viewer: viewer and `tsModerator`; all of them: `tsCount`, `tsUsers` (their names) and `tsModerator`; `tsAction` `permit_revoke` or `permit_revoke_all` |
+
+### Voting
+
+The viewer is the one voted on.
+
+| Trigger | Arguments |
+|---|---|
+| Vote Started | Viewer, `tsVoter` (who started it), `tsVoters`, `tsVotes` (1), `tsRequired`, `tsWindowSeconds` |
+| Vote Passed | Viewer, `tsVoter` (the last vote), `tsVoters` (everyone who voted), `tsVotes`, `tsRequired`, `tsWindowSeconds`, `tsAction` (`ban` or `timeout`). The ban or timeout fires its own trigger as well |
+| Vote Ended | Viewer, `tsModerator` (who ended it with `!endvote`) |
+
+### Stream
+
+| Trigger | Arguments |
+|---|---|
+| Offline Modes On | `tsModes` (the chat modes switched on), `tsReason`, (`tsNotSwitchedOn`) |
+| Offline Modes Off | `tsModes`, `tsReason`, (`tsStillOn`) |
+| Stream Summary | `tsStream` (length and times), (`tsRemoved`), (`tsAlso`), (`tsByModule`), (`tsAccounts`), (`tsProtection`), (`tsRefusedByTwitch`), (`tsSpamFeedPatterns`), (`tsQuiet`) |
+
+### System
+
+| Trigger | Arguments |
+|---|---|
+| Test Mode On | `tsUntil` (local time, `2026-12-19 17:23:42`), `tsMinutes`; `tsTestMode` `True` |
+| Test Mode Off | Only the four above |
+| Panic On | `tsProfile` (`Under Attack`) |
+| Panic Off | `tsProfile` (the profile it went back to, empty when it put back the settings from before) |
+| Profile Switched | `tsProfile`, `tsPreviousProfile` |
+| Module Switched | `tsOn` (`True`/`False`), `tsSwitch` (the setting's key, such as `useRaidFlood`); `tsModule` names the module, `ViewbotAlarm` included |
+| List Changed | `tsModerator`, `tsList`, `tsEntry`; `tsAction` `add` or `remove` |
+| Word Sync | `tsChanges`, `tsDetails` |
+| Spam Learner Applied | `tsDomains`, `tsPhrases`, `tsTLDs` (each as `+2`) |
+| Feed Patterns Waiting | `tsPattern`, `tsWouldHaveCounted`, `tsArmIt` |
+| Update Available | `tsTag` (`v4.2.0`), `tsTitle`, `tsPreRelease` (`True`/`False`), `tsUrl`. Once per release, when the update check finds it: at start with **On New Releases** on, or when the window opens |
+| Deck Problem | `tsText` (what the deck button could not do) |
+
+Test mode, a profile and a module switch are noticed within five seconds, wherever they were changed, from half a minute after Streamer.bot starts.
 
 ---
 

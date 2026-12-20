@@ -76,7 +76,8 @@ every decision. It runs entirely inside Streamer.bot on Windows, with nothing to
   what was done to each viewer, by TwitchSentry and by your moderators.
 - 🎛️ **Control from anywhere.** [Profiles](Manual.md#profiles) set how strict everything is in one choice, and
   [test mode](Manual.md#test-mode) tries your settings out without punishing anyone. [Deck Buttons](Manual.md#deck-buttons)
-  on a Stream Deck, a Streamer.bot Deck or the OBS dock switch profiles and modules. [Notifications](Manual.md#notifications) go to Discord, Stoat or
+  on a Stream Deck, a Streamer.bot Deck or the OBS dock switch profiles and modules. [Custom triggers](Manual.md#custom-triggers)
+  start your own Streamer.bot actions when TwitchSentry bans, arms a protection or switches a module. [Notifications](Manual.md#notifications) go to Discord, Stoat or
   GameVox webhooks, ntfy or Windows, with a summary when the stream ends. [Offline Protection](Manual.md#offline-protection)
   sets chat modes when the stream ends. *Work in Progress*
 - 🌍 **Five languages.** The window and the chat messages come in English, German, Spanish, French and
