@@ -1,26 +1,8 @@
 {
  "schema": 1,
- "version": 64,
- "since": 60,
+ "version": 65,
+ "since": 62,
  "changes": [
-  {
-   "v": 61,
-   "at": "2026-12-12T17:18:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076704595",
-   "login": "yvqnl04",
-   "reports": 1
-  },
-  {
-   "v": 62,
-   "at": "2026-12-12T18:40:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076701176",
-   "login": "ehwcp34",
-   "reports": 1
-  },
   {
    "v": 63,
    "at": "2026-12-19T17:38:38Z",
@@ -37,6 +19,15 @@
    "category": "lurkbot",
    "id": "1076702649",
    "login": "ghlcm37",
+   "reports": 1
+  },
+  {
+   "v": 65,
+   "at": "2026-12-21T18:20:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076701060",
+   "login": "rsiek71",
    "reports": 1
   }
  ]
