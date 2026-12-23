@@ -23,9 +23,10 @@
 
 <p align="center">
   <a href="https://github.com/aaskjer/TwitchSentry/releases"><b>Download</b></a> &nbsp;·&nbsp;
-  <a href="Manual.md"><b>Manual</b></a> &nbsp;·&nbsp;
+  <a href="Docs/Manual.md"><b>Manual</b></a> &nbsp;·&nbsp;
   <a href="FAQ.md"><b>FAQ</b></a> &nbsp;·&nbsp;
-  <a href="Utilities/Comparison.md"><b>Comparison</b></a> &nbsp;·&nbsp;
+  <a href="Docs/Comparison.md"><b>Comparison</b></a> &nbsp;·&nbsp;
+  <a href="Docs/CHANGELOG.md"><b>Changelog</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/aaskjer/TwitchSentry/blob/main/Utilities/Import-String.md"><b>Import String</b></a>
 </p>
 
@@ -42,43 +43,43 @@ every decision. It runs entirely inside Streamer.bot on Windows, with nothing to
 
 ## ✨ Highlights
 
-- 🕵️ **Spam that reads like an advert.** [Spam Scoring](Manual.md#spam-scoring) looks for the parts of an
+- 🕵️ **Spam that reads like an advert.** [Spam Scoring](Docs/Manual.md#spam-scoring) looks for the parts of an
   advert — somewhere to go, something on offer, a way to redeem it, the @handle a bot signs with, wording
   already seen in spam — and acts when enough of them fit together, or on a whole wave of new accounts sharing
-  one address or the same words. The [Link Filter](Manual.md#link-filter) blocks links from viewers you have not trusted.
+  one address or the same words. The [Link Filter](Docs/Manual.md#link-filter) blocks links from viewers you have not trusted.
   Both are always on.
-- 💬 **How people chat, not just what.** The [Message Filter](Manual.md#message-filter) watches account age,
+- 💬 **How people chat, not just what.** The [Message Filter](Docs/Manual.md#message-filter) watches account age,
   ALL CAPS, emote spam, flooding, repeats and code injection, and optionally repeated words, symbol spam, mass
   mentions, walls of text, ASCII art and Zalgo text. The
-  [Word Filter](Manual.md#word-filter) finds your terms through their disguises and stays in
+  [Word Filter](Docs/Manual.md#word-filter) finds your terms through their disguises and stays in
   step with Twitch's Blocked Terms.
-- 🌊 **Protection against waves.** [Raid Protection](Manual.md#raid-protection) arms itself after an incoming
-  raid and watches for accounts posting the same line. [Hate Raid Protection](Manual.md#hate-raid-protection)
-  locks chat down and lifts the lock again. [Follow Wave Protection](Manual.md#follow-wave-protection) judges
-  every account in a burst of follows, and [Silent Bot Protection](Manual.md#silent-bot-protection) catches silent
-  accounts from known bot waves. Its [Viewbot Alarm](Manual.md#viewbot-alarm) tells you when the viewer count
+- 🌊 **Protection against waves.** [Raid Protection](Docs/Manual.md#raid-protection) arms itself after an incoming
+  raid and watches for accounts posting the same line. [Hate Raid Protection](Docs/Manual.md#hate-raid-protection)
+  locks chat down and lifts the lock again. [Follow Wave Protection](Docs/Manual.md#follow-wave-protection) judges
+  every account in a burst of follows, and [Silent Bot Protection](Docs/Manual.md#silent-bot-protection) catches silent
+  accounts from known bot waves. Its [Viewbot Alarm](Docs/Manual.md#viewbot-alarm) tells you when the viewer count
   jumps without anybody new in chat.
-- 🧠 **Learns from your channel and others.** The [Shared Bot List](Manual.md#shared-bot-list) bans accounts
-  other TwitchSentry channels identified as bots. The [Spam Learner](Manual.md#spam-learner) mines removed
+- 🧠 **Learns from your channel and others.** The [Shared Bot List](Docs/Manual.md#shared-bot-list) bans accounts
+  other TwitchSentry channels identified as bots. The [Spam Learner](Docs/Manual.md#spam-learner) mines removed
   messages for new keywords, phrases and domain endings and proposes them for review, and new spam wording
-  and detection patterns arrive through the [spam feed](Manual.md#known-patterns) every ten minutes.
-- 🤖 **Clears the AutoMod queue.** TwitchSentry answers the messages Twitch's [AutoMod](Manual.md#automod)
+  and detection patterns arrive through the [spam feed](Docs/Manual.md#known-patterns) every ten minutes.
+- 🤖 **Clears the AutoMod queue.** TwitchSentry answers the messages Twitch's [AutoMod](Docs/Manual.md#automod)
   holds back and denies the held links and Blocked Terms your rules would remove. Allowed links, permits, exempt
   viewers and terms no entry matches wait for your moderators on purpose: TwitchSentry never approves a held
   link or term. It also catches what AutoMod has nothing to say about:
   raid swarms, follow-bot waves and sales pitches that only show up in the fifth message.
-- ⚠️ **Escalation and exceptions.** [Twitch Warn](Manual.md#twitch-warn) escalates from warnings to a timeout,
-  ban or restriction. [Permit](Manual.md#permit) grants a time-limited link exception, and
-  [Check Link](Manual.md#check-link) scans URLs with VirusTotal and IPQualityScore.
-  [Voting](Manual.md#voting) lets chat vote someone out, never anyone above VIP.
+- ⚠️ **Escalation and exceptions.** [Twitch Warn](Docs/Manual.md#twitch-warn) escalates from warnings to a timeout,
+  ban or restriction. [Permit](Docs/Manual.md#permit) grants a time-limited link exception, and
+  [Check Link](Docs/Manual.md#check-link) scans URLs with VirusTotal and IPQualityScore.
+  [Voting](Docs/Manual.md#voting) lets chat vote someone out, never anyone above VIP.
 - ↩️ **Undo for every module.** `!tsundo` takes back the last action, whichever module took it. Action, spam,
-  clean-chat and status logs show what happened and why, and the [User History](Manual.md#user-history) keeps
+  clean-chat and status logs show what happened and why, and the [User History](Docs/Manual.md#user-history) keeps
   what was done to each viewer, by TwitchSentry and by your moderators.
-- 🎛️ **Control from anywhere.** [Profiles](Manual.md#profiles) set how strict everything is in one choice, and
-  [test mode](Manual.md#test-mode) tries your settings out without punishing anyone. [Deck Buttons](Manual.md#deck-buttons)
-  on a Stream Deck, a Streamer.bot Deck or the OBS dock switch profiles and modules. [Custom triggers](Manual.md#custom-triggers)
-  start your own Streamer.bot actions when TwitchSentry bans, arms a protection or switches a module. [Notifications](Manual.md#notifications) go to Discord, Stoat or
-  GameVox webhooks, ntfy or Windows, with a summary when the stream ends. [Offline Protection](Manual.md#offline-protection)
+- 🎛️ **Control from anywhere.** [Profiles](Docs/Manual.md#profiles) set how strict everything is in one choice, and
+  [test mode](Docs/Manual.md#test-mode) tries your settings out without punishing anyone. [Deck Buttons](Docs/Manual.md#deck-buttons)
+  on a Stream Deck, a Streamer.bot Deck or the OBS dock switch profiles and modules. [Custom triggers](Docs/Manual.md#custom-triggers)
+  start your own Streamer.bot actions when TwitchSentry bans, arms a protection or switches a module. [Notifications](Docs/Manual.md#notifications) go to Discord, Stoat or
+  GameVox webhooks, ntfy or Windows, with a summary when the stream ends. [Offline Protection](Docs/Manual.md#offline-protection)
   sets chat modes when the stream ends. *Work in Progress*
 - 🌍 **Five languages.** The window and the chat messages come in English, German, Spanish, French and
   Brazilian Portuguese, with community translations on top. Messages can use the pronouns viewers set on
