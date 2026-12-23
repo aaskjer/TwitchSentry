@@ -3,7 +3,7 @@
 Not sure TwitchSentry is the right tool for you, or want to see how it compares with the bots you already know?
 Here it stands next to eleven other moderation tools that streamers commonly use.
 
-**[Overview](https://github.com/aaskjer/TwitchSentry/tree/main)** · **[Manual](../Manual.md)** · **[FAQ](../FAQ.md)** · **[Report a problem](https://github.com/aaskjer/TwitchSentry/issues)**
+**[Overview](https://github.com/aaskjer/TwitchSentry/tree/main)** · **[Manual](Manual.md)** · **[FAQ](../FAQ.md)** · **[Report a problem](https://github.com/aaskjer/TwitchSentry/issues)**
 
 > Compiled in October 2026 from each tool's public documentation, last checked on 23 November 2026. This page comes from the TwitchSentry project, so its weak spots are listed on purpose. Something wrong or out of date? [Open an issue](https://github.com/aaskjer/TwitchSentry/issues) and it gets corrected.
 

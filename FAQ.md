@@ -46,7 +46,7 @@ Its **✕** hides it for good. ☰ → **Options...** → *Notices* lists every 
 
 **Q: Where is the longer explanation of a setting?**
 
-The **?** in a card's corner opens the **Manual** page (under Help) at that card's section, and **← Back to …** takes you back. The Manual's **Terms** tab explains the words the window uses, each with a link to where it is, and its **Deck Buttons** tab lists every deck argument with its values. Installing and where the files live are in the [online Manual](Manual.md).
+The **?** in a card's corner opens the **Manual** page (under Help) at that card's section, and **← Back to …** takes you back. The Manual's **Terms** tab explains the words the window uses, each with a link to where it is, and its **Deck Buttons** tab lists every deck argument with its values. Installing and where the files live are in the [online Manual](Docs/Manual.md).
 
 ---
 
@@ -90,7 +90,7 @@ The last 25 actions from the last 12 hours. If Twitch refuses the undo, the entr
 
 **Q: Can I switch things from a Stream Deck or a Streamer.bot Deck?**
 
-Yes. A key runs the **`[TS] - Deck`** action with an argument: `tsPanic` (the panic button: Under Attack and Raid Protection armed, and everything back as it was on the next press), `tsProfile` (switch profile), `tsModule` (module on/off), `tsNotify` (a Notifications tab on/off), `tsExempt` (Followers/Subscribers/VIPs), `tsAllow` (an Always Allowed switch), `tsAutoMod` and `tsSilentBot` (what those modules do), `tsTestMode`, `tsRaid`, `tsFollowWave` and `tsHateRaid` (arm or lock down now), `tsUndo` and `tsForget`, and `tsPermit`, `tsPermitDeny`, `tsPermitRevoke` and `tsPermitForget` for permits. One key can carry several. Every argument with the values it takes is on the **Deck Buttons** tab of the Manual page in the settings window; setup and examples: [Manual → Deck buttons](Manual.md#deck-buttons).
+Yes. A key runs the **`[TS] - Deck`** action with an argument: `tsPanic` (the panic button: Under Attack and Raid Protection armed, and everything back as it was on the next press), `tsProfile` (switch profile), `tsModule` (module on/off), `tsNotify` (a Notifications tab on/off), `tsExempt` (Followers/Subscribers/VIPs), `tsAllow` (an Always Allowed switch), `tsAutoMod` and `tsSilentBot` (what those modules do), `tsTestMode`, `tsRaid`, `tsFollowWave` and `tsHateRaid` (arm or lock down now), `tsUndo` and `tsForget`, and `tsPermit`, `tsPermitDeny`, `tsPermitRevoke` and `tsPermitForget` for permits. One key can carry several. Every argument with the values it takes is on the **Deck Buttons** tab of the Manual page in the settings window; setup and examples: [Manual → Deck buttons](Docs/Manual.md#deck-buttons).
 
 ---
 
@@ -102,13 +102,13 @@ Yes. Within a couple of seconds its notice strip says so and offers **Reload**. 
 
 **Q: Can a key show whether a module is on?**
 
-Yes: with `tsTitle = auto` it shows the name and **On** or **Off** after every press, or words of your own with placeholders such as `{state:LIVE|OFF}`. `tsColor = auto` colours it too, and an *Action Switch* key always shows the side that is true. Details: [Manual → A key that shows what it switched](Manual.md#a-key-that-shows-what-it-switched).
+Yes: with `tsTitle = auto` it shows the name and **On** or **Off** after every press, or words of your own with placeholders such as `{state:LIVE|OFF}`. `tsColor = auto` colours it too, and an *Action Switch* key always shows the side that is true. Details: [Manual → A key that shows what it switched](Docs/Manual.md#a-key-that-shows-what-it-switched).
 
 ---
 
 **Q: Can I use the buttons inside OBS?**
 
-Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock page and puts its address on the clipboard; in OBS paste it under **Docks → Custom Browser Docks**, with *TwitchSentry* as the name. OBS takes a dock only from that menu, so TwitchSentry cannot add it for you. It needs Streamer.bot's **WebSocket Server** (Servers/Clients) running. At the top it shows which chat modes are on and who holds them, with **Lift All**, and what happened today; below, five tabs: **Buttons** (the panic button and up to 24 buttons you set up yourself with ✎: Test Mode, Undo, a profile, a chat mode, a module's switch or one of its functions, a Notifications tab, an exemption or an Always Allowed switch), **Chat** (Twitch's chat modes, Clear Chat and a nuke), **Viewer** (a viewer looked up in the User History, with timeout, ban, permit and trust buttons), **Log** (what TwitchSentry and the moderators did, with Undo, and the permits) and **Settings** (every switch). Details: [Manual → The OBS dock](Manual.md#the-obs-dock).
+Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock page and puts its address on the clipboard; in OBS paste it under **Docks → Custom Browser Docks**, with *TwitchSentry* as the name. OBS takes a dock only from that menu, so TwitchSentry cannot add it for you. It needs Streamer.bot's **WebSocket Server** (Servers/Clients) running. At the top it shows which chat modes are on and who holds them, with **Lift All**, and what happened today; below, five tabs: **Buttons** (the panic button and up to 24 buttons you set up yourself with ✎: Test Mode, Undo, a profile, a chat mode, a module's switch or one of its functions, a Notifications tab, an exemption or an Always Allowed switch), **Chat** (Twitch's chat modes, Clear Chat and a nuke), **Viewer** (a viewer looked up in the User History, with timeout, ban, permit and trust buttons), **Log** (what TwitchSentry and the moderators did, with Undo, and the permits) and **Settings** (every switch). Details: [Manual → The OBS dock](Docs/Manual.md#the-obs-dock).
 
 ---
 
@@ -154,7 +154,7 @@ Yes. No webhook URL or API key is ever written into one, and the same filter run
 
 **Q: What does it check?**
 
-*How* someone chats: account age, caps, repeated characters and words, emote spam, flooding or repeated messages, symbol spam, long messages, mass mentions, ASCII art, Zalgo text and code injection. Each check has its own switch; untick all of them to switch the filter off. A list of words you do not want in chat is the [Word Filter](Manual.md#word-filter)'s job.
+*How* someone chats: account age, caps, repeated characters and words, emote spam, flooding or repeated messages, symbol spam, long messages, mass mentions, ASCII art, Zalgo text and code injection. Each check has its own switch; untick all of them to switch the filter off. A list of words you do not want in chat is the [Word Filter](Docs/Manual.md#word-filter)'s job.
 
 People shout and spam emotes when something good happens, so someone with at least *Known After* (15) messages here needs two signals on the same message; anyone with fewer can be acted on for one. A young account only makes the other signals weigh more, and regulars need more against them than strangers. **Require Two Signals** and **Act On Account Age Alone** under Expert Tuning change that balance; with the latter on, a young account can be acted on by itself from the *Strict* step of the slider up.
 
@@ -493,7 +493,7 @@ Yes. ☰ → **Change Language** → *Chat Messages*, pick one, **Download** it 
 
 **Q: Can a chat message use a viewer's pronouns?**
 
-Yes, for viewers who set theirs on [pronouns.alejo.io](https://pronouns.alejo.io). Switch on **Use Viewer Pronouns** (General Settings → Behavior) and put `{pronoun:he|she|they}` into a message, with the words your language needs: the first form is for he/him, the second for she/her, the third for they/them and anyone not known. Other pronouns (xe/xem, fae/faer, it/its…) get the first form with their own words, as long as it is English. Details: [Manual → pronouns](Manual.md#speaking-of-a-viewer-by-their-pronouns).
+Yes, for viewers who set theirs on [pronouns.alejo.io](https://pronouns.alejo.io). Switch on **Use Viewer Pronouns** (General Settings → Behavior) and put `{pronoun:he|she|they}` into a message, with the words your language needs: the first form is for he/him, the second for she/her, the third for they/them and anyone not known. Other pronouns (xe/xem, fae/faer, it/its…) get the first form with their own words, as long as it is English. Details: [Manual → pronouns](Docs/Manual.md#speaking-of-a-viewer-by-their-pronouns).
 
 ---
 
