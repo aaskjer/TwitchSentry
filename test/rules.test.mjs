@@ -68,6 +68,10 @@ test("a removal reads logins and ids, digits as both", () => {
   assert.equal(parseRemoval({ names: ["a"], issue: -1, by: "<script>" }).by, null);
   assert.equal(parseRemoval({ names: ["a"], issue: -1 }).issue, null);
   assert.match(parseRemoval({ names: [] }).error, /empty/);
+  assert.equal(r.confirmed, false);
+  assert.equal(parseRemoval({ names: ["a"], confirmed: true }).confirmed, true);
+  for (const almost of ["true", 1, "yes", {}, [true]])
+    assert.equal(parseRemoval({ names: ["a"], confirmed: almost }).confirmed, false, JSON.stringify(almost));
 });
 
 test("reporters count per network: IPv4 /24, IPv6 /48", () => {

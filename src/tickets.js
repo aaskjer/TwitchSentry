@@ -36,9 +36,13 @@ const KINDS = new Map([
 const VERSION_RE = /^v\d{1,3}\.\d{1,3}\.\d{1,3}(-[a-z]{1,10}\.\d{1,3})?$/;
 const INSTALL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const AREA_RE = /^[A-Za-z][A-Za-z ]{1,59}$/;
-// Control characters, zero-width characters and the marks that reorder text: none of them belongs in a ticket.
-const UNSEEN = new RegExp("[" + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff]]
-  .map(range => range.map(code => "\\u" + code.toString(16).padStart(4, "0")).join("-")).join("") + "]", "g");
+// Control characters, zero-width characters, the marks that reorder text, the letters that show as nothing and the tag
+// characters above U+FFFF: none of them belongs in a ticket.
+const UNSEEN_CLASS = "[" + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x61c, 0x61c], [0x115f, 0x1160], [0x180e, 0x180e],
+  [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0x3164, 0x3164], [0xfeff, 0xfeff], [0xffa0, 0xffa0], [0xfff9, 0xfffb],
+  [0x1d173, 0x1d17a], [0xe0000, 0xe007f]]
+  .map(range => range.map(code => "\\u{" + code.toString(16) + "}").join("-")).join("") + "]";
+const UNSEEN = new RegExp(UNSEEN_CLASS, "gu");
 
 function block(value) {
   if (typeof value !== "string") return "";
@@ -134,8 +138,7 @@ const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const LANGUAGE_NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} ().'-]{0,59}$/u;
 // A text is kept exactly, because its English has to match the window's: only a line ending is unified. Anything unseen
 // but a line break or a tab is refused instead of removed.
-const HIDDEN = new RegExp("[" + [[0x00, 0x08], [0x0b, 0x1f], [0x7f, 0x9f], [0xad, 0xad], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff]]
-  .map(range => range.map(code => "\\u" + code.toString(16).padStart(4, "0")).join("-")).join("") + "]");
+const HIDDEN = new RegExp(UNSEEN_CLASS, "u");
 const NO_RESPONSE = "_No response_";
 
 function exact(value) {

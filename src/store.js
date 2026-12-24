@@ -9,6 +9,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS reports (account_id TEXT NOT NULL, category TEXT NOT NULL, install TEXT NOT NULL, net TEXT NOT NULL, reason TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, PRIMARY KEY (account_id, category, install))",
   "CREATE INDEX IF NOT EXISTS reports_last ON reports(last_at)",
   "CREATE TABLE IF NOT EXISTS voided (account_id TEXT NOT NULL, install TEXT NOT NULL, PRIMARY KEY (account_id, install))",
+  "CREATE TABLE IF NOT EXISTS unconfirmed (account_id TEXT NOT NULL, install TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account_id, install))",
   "CREATE TABLE IF NOT EXISTS touched (account_id TEXT PRIMARY KEY, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS published (category TEXT NOT NULL, account_id TEXT NOT NULL, login TEXT NOT NULL, reports INTEGER NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, reasons TEXT NOT NULL, PRIMARY KEY (category, account_id))",
   "CREATE INDEX IF NOT EXISTS published_account ON published(account_id)",
@@ -127,18 +128,42 @@ export async function findAccounts(db, ids, logins) {
   return results;
 }
 
-export async function listedIds(db, ids) {
-  const { results } = await db.prepare(`SELECT DISTINCT account_id FROM published WHERE account_id IN (${IDS})`).bind(JSON.stringify(ids)).all();
-  return new Set(results.map(r => r.account_id));
+// Which of these accounts are on a list, and which still have reports: one round trip.
+export async function removalState(db, ids) {
+  const json = JSON.stringify(ids);
+  const [listed, reported] = await db.batch([
+    db.prepare(`SELECT DISTINCT account_id FROM published WHERE account_id IN (${IDS})`).bind(json),
+    db.prepare(`SELECT DISTINCT account_id FROM reports WHERE account_id IN (${IDS})`).bind(json),
+  ]);
+  return { listed: new Set(listed.results.map(r => r.account_id)), reported: new Set(reported.results.map(r => r.account_id)) };
 }
 
-// The reporters of a removed account are remembered so their next report of it is ignored.
+// Several day counters in one round trip: the counts after this spend, in the order of the keys.
+export async function spendDays(db, keys, now, amount) {
+  const day = Math.floor(now / 86400);
+  const rows = await db.batch(keys.map(key =>
+    db.prepare("INSERT INTO hits (k, at, n) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET n = hits.n + excluded.n RETURNING n")
+      .bind(`${key}:d${day}`, (day + 1) * 86400, amount)));
+  return rows.map(r => Number(r.results[0].n));
+}
+
+// final: a maintainer confirmed the removal, so the reporters of the account are remembered and their next report
+// of it is ignored. Until then they are only noted, so a later confirmation still finds them.
 // login, issue and by are the audit trail of a removal, read by hand in D1.
-export async function removeAccounts(db, accounts, { now, issue, by }) {
+export async function removeAccounts(db, accounts, { now, issue, by, final }) {
   const ids = JSON.stringify(accounts.map(a => a.id));
   const rows = JSON.stringify(accounts.map(a => ({ id: a.id, login: a.login })));
+  const reporters = final
+    ? [
+      db.prepare(`INSERT INTO voided (account_id, install) SELECT account_id, install FROM reports WHERE account_id IN (${IDS}) ON CONFLICT DO NOTHING`).bind(ids),
+      db.prepare(`INSERT INTO voided (account_id, install) SELECT account_id, install FROM unconfirmed WHERE account_id IN (${IDS}) ON CONFLICT DO NOTHING`).bind(ids),
+      db.prepare(`DELETE FROM unconfirmed WHERE account_id IN (${IDS})`).bind(ids),
+    ]
+    : [
+      db.prepare(`INSERT INTO unconfirmed (account_id, install, at) SELECT account_id, install, ?2 FROM reports WHERE account_id IN (${IDS}) ON CONFLICT DO NOTHING`).bind(ids, now),
+    ];
   await db.batch([
-    db.prepare(`INSERT INTO voided (account_id, install) SELECT account_id, install FROM reports WHERE account_id IN (${IDS}) ON CONFLICT DO NOTHING`).bind(ids),
+    ...reporters,
     db.prepare(`DELETE FROM reports WHERE account_id IN (${IDS})`).bind(ids),
     db.prepare(`UPDATE accounts SET removed_at = ?2 WHERE id IN (${IDS})`).bind(ids, now),
     db.prepare("INSERT INTO removals (account_id, login, at, issue, by) SELECT json_extract(value, '$.id'), json_extract(value, '$.login'), ?2, ?3, ?4 FROM json_each(?1)")
@@ -236,6 +261,7 @@ export async function prune(db, now, meta, { keepDays, changesDays }) {
     db.prepare("DELETE FROM reports WHERE last_at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM events WHERE at < ?1").bind(changesFrom),
     db.prepare("DELETE FROM removals WHERE at < ?1").bind(keepFrom),
+    db.prepare("DELETE FROM unconfirmed WHERE at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM hits WHERE at < ?1").bind(now - 7200),
     db.prepare("DELETE FROM accounts WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM published WHERE published.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM touched WHERE touched.account_id = accounts.id)"),
     writeMeta(db, { changes_since: since, prune_at: now }),

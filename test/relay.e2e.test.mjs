@@ -334,11 +334,12 @@ test("a retraction takes one report back", async () => {
   assert.equal(b.botwaves.accounts.length, 1, "the retraction named spam only");
 });
 
-test("a removal takes an account off at once and keeps its reporters out", async () => {
-  const r = await removal({ names: ["@SpamBot_One", "never_seen"], issue: 77, by: "aaskjer" }, "removal-key", T0 + 1400);
+test("a confirmed removal takes an account off at once and keeps its reporters out", async () => {
+  const r = await removal({ names: ["@SpamBot_One", "never_seen"], issue: 77, by: "aaskjer", confirmed: true }, "removal-key", T0 + 1400);
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.body.removed, [{ id: "1001", login: "spambot_one" }]);
   assert.deepEqual(r.body.unlisted, ["never_seen"]);
+  assert.deepEqual([r.body.final, r.body.waiting, r.body.already], [true, [], []]);
   assert.equal(r.body.committed, true);
   const b = branch();
   assert.deepEqual(b.spam.accounts, []);
@@ -595,6 +596,88 @@ test("reports expire after a year and the change log keeps a week", async () => 
   assert.ok(b.changes.changes.length > 0 && b.changes.changes.every(c => c.op === "remove" && c.why === "dropped"));
   assert.deepEqual(b.removed.removed, []);
   assert.equal(twitch.tokenCalls, 1, "the app token is cached");
+});
+
+// ---- how much one request takes off ----
+
+const named = list => list.map(a => a.login);
+
+// n accounts on the spam list, reported by installation A.
+async function listed(prefix, firstId, n, at) {
+  const items = Array.from({ length: n }, (_, i) => ({ category: "spam", id: String(firstId + i), login: `${prefix}_${i}`, reason: "keyword" }));
+  for (const item of items) user(item.id, item.login);
+  for (let i = 0; i < items.length; i += 50)
+    assert.equal((await report("A", items.slice(i, i + 50), { now: at })).body.accepted, Math.min(50, items.length - i));
+  await publish(at + 60);
+  const on = new Set(branch().spam.accounts.map(a => a.id));
+  assert.ok(items.every(item => on.has(item.id)), "all of them are listed");
+  return items;
+}
+
+test("one requester takes ten accounts a day off; the rest waits for a maintainer", async () => {
+  const at = T0 - (T0 % DAY) + 410 * DAY;
+  const items = await listed("mass_bot", 3001, 13, at + 100);
+  const names = items.map(i => i.login);
+
+  const first = await removal({ names, issue: 90, by: "Mallory" }, "removal-key", at + 300);
+  assert.equal(first.status, 200, first.text);
+  assert.deepEqual(named(first.body.removed), names.slice(0, 10));
+  assert.deepEqual(named(first.body.waiting), names.slice(10));
+  assert.deepEqual([first.body.final, first.body.limit], [false, { perRequester: 10, perDay: 50 }]);
+  assert.deepEqual(branch().spam.accounts.map(a => a.login).sort(), names.slice(10).sort(), "three are still listed");
+
+  const again = await removal({ names: names.slice(10), issue: 91, by: "mallory" }, "removal-key", at + 400);
+  assert.deepEqual([named(again.body.removed), named(again.body.waiting)], [[], names.slice(10)], "a second ticket the same day, the name in other case");
+  assert.equal(again.body.committed, false);
+  assert.equal(branch().spam.accounts.length, 3);
+
+  const back = await report("A", [items[0]], { now: at + 500 });
+  assert.deepEqual([back.body.accepted, back.body.ignored], [1, []], "an unconfirmed removal silences no reporter for good");
+  await publish(at + 560);
+  assert.ok(!branch().spam.accounts.some(a => a.id === items[0].id), "but one report no longer lists a removed account");
+
+  const other = await removal({ names: names.slice(10, 11), issue: 92, by: "someone-else" }, "removal-key", at + 600);
+  assert.deepEqual(named(other.body.removed), names.slice(10, 11), "another requester has a day's amount of their own");
+
+  const nextDay = await removal({ names: names.slice(11, 12), issue: 93, by: "mallory" }, "removal-key", at + DAY + 10);
+  assert.deepEqual(named(nextDay.body.removed), names.slice(11, 12), "and the next day counts anew");
+});
+
+test("a maintainer's confirmation takes the rest off and makes all of it final", async () => {
+  const at = T0 - (T0 % DAY) + 411 * DAY + 100;
+  const ids = Array.from({ length: 13 }, (_, i) => String(3001 + i));
+  const names = ids.map((_, i) => "mass_bot_" + i);
+  assert.deepEqual(branch().spam.accounts.map(a => a.login), ["mass_bot_12"]);
+
+  const r = await removal({ names, issue: 90, by: "mallory", confirmed: true }, "removal-key", at);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(named(r.body.removed), ["mass_bot_12"]);
+  assert.deepEqual(named(r.body.cleared), ["mass_bot_0"], "reported again since, never listed again");
+  assert.deepEqual(named(r.body.already).sort(), names.slice(1, 12).sort());
+  assert.deepEqual([r.body.final, r.body.waiting, r.body.committed], [true, [], true]);
+  assert.deepEqual(branch().spam.accounts, []);
+
+  const items = ids.map((id, i) => ({ category: "spam", id, login: names[i], reason: "keyword" }));
+  const late = await report("A", items, { now: at + 100 });
+  assert.equal(late.body.accepted, 0, late.text);
+  assert.deepEqual(late.body.ignored.map(x => x.why), ids.map(() => "removed"), "every one of them, whichever ticket took it off");
+});
+
+test("fifty accounts a day come off without a maintainer, whoever asks", async () => {
+  const at = T0 - (T0 % DAY) + 420 * DAY;
+  const items = await listed("wave_acct", 4001, 55, at + 100);
+  const names = items.map(i => i.login);
+  for (let n = 0; n < 5; n++) {
+    const r = await removal({ names: names.slice(n * 10, n * 10 + 10), issue: 100 + n, by: "requester-" + n }, "removal-key", at + 300 + n);
+    assert.deepEqual([r.body.removed.length, r.body.waiting.length], [10, 0], r.text);
+  }
+  const sixth = await removal({ names: names.slice(50), issue: 110, by: "requester-6" }, "removal-key", at + 400);
+  assert.deepEqual([sixth.body.removed.length, named(sixth.body.waiting)], [0, names.slice(50)], sixth.text);
+  assert.equal(branch().spam.accounts.length, 5);
+
+  const confirmed = await removal({ names: names.slice(50), issue: 110, by: "requester-6", confirmed: true }, "removal-key", at + 500);
+  assert.deepEqual(named(confirmed.body.removed), names.slice(50), "a maintainer's confirmation is not counted");
+  assert.deepEqual(branch().spam.accounts, []);
 });
 
 // ---- tickets without a GitHub account ----
