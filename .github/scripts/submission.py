@@ -120,8 +120,9 @@ PROFILE_NUMBER_MAPS = ["fgCustomPreset", "learnerCustomPreset", "mgCustomPreset"
 # leaves all of these out; a pasted file that still carries one was edited by hand, or is not an export.
 PROFILE_EXCLUDED = [
     "discordWebhookUrl", "discordWebhookName", "discordWebhookAvatarUrl", "discordUseWebhooks", "discordUseBot", "discordBotToken", "discordBotChannels", "discordBotTags",
+    "discordLinkButtons", "discordBotButtons", "discordButtonRoles",
     "virusTotalApiKey", "ipqsApiKey",
-    "excludedUsers", "excludedGroups", "trustedUsers", "trustedRaiders", "whitelistDomains",
+    "excludedUsers", "excludedGroups", "trustedUsers", "trustedRaiders", "listedUserIds", "whitelistDomains",
     "autoModWhitelist", "voteExcludedUsers", "voteExcludedGroups", "fgBlockedList", "lbFoundList",
     "learnerIgnoreTerms", "selfPermitRewardId", "wfBlockedWords", "rfPauseQueueNames", "fgPauseQueueNames", "hrPauseQueueNames",
     "useBotAccount", "chatBotClientId", "chatBotClientSecret", "DarkMode", "guiLanguage", "chatLanguage", "chatMessagesWritten", "uiExpertMode", "dismissedHints",
@@ -167,6 +168,9 @@ PROFILE_EXCLUDED = [
     "ntfyNotifyOffline", "ntfyNotifyShieldMode", "ntfyNotifyConfigChanges", "ntfyNotifyUndo", "ntfyNotifyModActions",
 ]
 SECRET_NAME_PARTS = ["apikey", "webhook", "token", "secret", "password"]
+# What chat would show as a link: an address with its scheme or www., or a bare name.tld. A profile is stored
+# without a review and its texts are what the importing channel's bot then says, so none of them carries one.
+ADDRESS = re.compile(r"(?i:https?://|www\.)[^\s]|(?<![\w@.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[a-z]{2,24}(?![\w-])")
 RESERVED_PROFILE_NAMES = ["Relaxed", "Balanced", "Strict", "Under Attack", "Just Chatting"]
 # A webhook address on any of the three platforms, a topic on ntfy.sh or an ntfy access token,
 # or a Discord bot token (id.timestamp.signature).
@@ -336,6 +340,8 @@ class Result:
         self.already_in = {}
         self.same_as = None
         self.answered_differently = None
+        # Settings of a profile that were not stored with it: their text holds an address.
+        self.left_out = []
         # The ticket's title with its language code in it, for a translation or a language.
         self.ticket_title = None
 
@@ -490,7 +496,7 @@ def build_spam(issue, values, root, elsewhere=None):
     return result
 
 
-def build_profile(issue, values):
+def build_profile(issue, values, root=None):
     result = Result("profile")
     if not is_checked(values.get("privacy")):
         result.problems.append("The box saying the profile holds no key, webhook or list of people is not ticked.")
@@ -530,6 +536,13 @@ def build_profile(issue, values):
             result.problems += _profile_setting_problems(settings)
 
     if result.problems:
+        return result
+
+    own = own_chat_texts(root)
+    result.left_out = sorted(key for key, value in settings.items() if _holds_address(value, own))
+    settings = dict((key, value) for key, value in settings.items() if key not in result.left_out)
+    if not settings:
+        result.problems.append("Every setting in the profile holds an address, and a shared profile carries none.")
         return result
 
     number = issue["number"]
@@ -589,6 +602,26 @@ def _profile_setting_problems(settings):
     return problems
 
 
+def own_chat_texts(root):
+    """TwitchSentry's own chat messages in every language it has: the texts a profile may carry whatever they name
+    (spam.json, Streamer.bot, domain.tld)."""
+    texts = set()
+    folder = language_folder(root, True) if root else None
+    for name in sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []:
+        file = read_json(os.path.join(folder, name), {}) if name.endswith(".json") and name != "index.json" else {}
+        for key, value in file.items() if isinstance(file, dict) else []:
+            if not key.startswith("__"):
+                texts.add(key)
+                if isinstance(value, str):
+                    texts.add(value)
+    return texts
+
+
+def _holds_address(value, own=()):
+    return any(isinstance(item, str) and item not in own and ADDRESS.search(item)
+               for item in (value if isinstance(value, list) else [value]))
+
+
 def _is_number_map(value):
     """A Custom slider stop as the window writes it: dial names to finite numbers, and nothing else."""
     if not isinstance(value, dict) or len(value) > 64:
@@ -605,6 +638,19 @@ def language_folder(root, chat):
     return os.path.join(root, "Language", "Chat") if chat else os.path.join(root, "Language")
 
 
+def spelled_code(code, codes):
+    """A language code as TwitchSentry writes it: the spelling of the language it has already, whatever case the
+    ticket uses, else lower case with the region in capitals (pt-BR) or a script capitalised (zh-Hant). So pt-br
+    never becomes a second language beside pt-BR."""
+    for known in codes:
+        if known.lower() == code.lower():
+            return known
+    language, _, rest = code.partition("-")
+    if not rest:
+        return language.lower()
+    return "%s-%s" % (language.lower(), rest.title() if len(rest) == 4 else rest.upper())
+
+
 def build_translation(issue, values, root, elsewhere=None):
     elsewhere = elsewhere or Elsewhere()
     result = Result("translation")
@@ -617,7 +663,7 @@ def build_translation(issue, values, root, elsewhere=None):
     codes = [str(e.get("code")) for e in index if isinstance(e, dict) and e.get("code")]
 
     match = re.search(r"\(([A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?)\)\s*$", values.get("language") or "")
-    code = match.group(1) if match else None
+    code = spelled_code(match.group(1), codes) if match else None
     if code not in codes:
         result.problems.append("Pick one of the languages TwitchSentry has for chat messages." if chat
                                else "Pick one of the languages TwitchSentry has.")
@@ -837,15 +883,16 @@ def build_language(issue, values, root):
     en_keys = english[chat]
     login = issue["user"]["login"]
     by = credit or login
+    index = read_json(os.path.join(folder, "index.json"), [])
+    codes = [str(e.get("code")) for e in index if isinstance(e, dict) and e.get("code")]
+    code = spelled_code(code, codes)
+    is_new = code not in codes
+
     parsed["__languageName"] = name
     parsed["__languageCode"] = code
     parsed["__by"] = by
     if not isinstance(parsed.get("__version"), int) or parsed["__version"] < 1:
         parsed["__version"] = 1
-
-    index = read_json(os.path.join(folder, "index.json"), [])
-    codes = [str(e.get("code")) for e in index if isinstance(e, dict) and e.get("code")]
-    is_new = code not in codes
 
     number = issue["number"]
     document = {
@@ -870,7 +917,8 @@ def build_language(issue, values, root):
 
     coverage = ("%d of %d texts" % (covered, len(en_keys))) if en_keys else "an unknown number of texts"
     lines = [
-        "**%s** for `%s` (%s), shared in #%d by %s, credited as %s." % (
+        # The credit is the submitter's own words: in a code span nothing in it is a link, a picture or a mention.
+        "**%s** for `%s` (%s), shared in #%d by %s, credited as `%s`." % (
             ("A new %s" if is_new else "An update to an existing %s") % ("chat language" if chat else "language"),
             printable(name, 60), code, number, login, printable(by, 60)),
         "",
@@ -928,7 +976,7 @@ def build(kind, issue, root, elsewhere=None):
                                % ", ".join("*%s*" % m for m in missing))
         return result
     if kind == "profile":
-        return build_profile(issue, values)
+        return build_profile(issue, values, root)
     if kind == "language":
         return build_language(issue, values, root)
     return BUILDERS[kind](issue, values, root, elsewhere)
@@ -980,11 +1028,18 @@ def problems_comment(result):
 
 def stored_comment(address, repo, result):
     raw = "https://raw.githubusercontent.com/%s/%s/%s" % (repo, PROFILE_BRANCH, result.path)
+    left_out = []
+    if result.left_out:
+        shown = ", ".join("`%s`" % key for key in result.left_out[:20]) + (" and %d more" % (len(result.left_out) - 20)
+                                                                           if len(result.left_out) > 20 else "")
+        left_out = ["Not stored with it: %s. %s an address, and a shared profile's texts carry none; whoever uses the "
+                    "profile keeps their own text there." % (shown, "It holds" if len(result.left_out) == 1 else "They hold"), ""]
     return "\n".join([
         "Thank you! The profile is stored: %s" % address, "",
         "Anyone can use it from there, you included: download the file (%s) and put it into `Settings/Profiles` "
-        "in the TwitchSentry folder, or pick it with *Import* in ☰ → *Profiles*." % raw, "",
-        "This ticket is closed now. To share a newer version, share it again from the window.",
+        "in the TwitchSentry folder, or pick it with *Import* in ☰ → *Profiles*." % raw, ""]
+        + left_out
+        + ["This ticket is closed now. To share a newer version, share it again from the window.",
     ])
 
 

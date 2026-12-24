@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Taken off at once.** The accounts below come off the [shared bot list](https://github.com/aaskjer/TwitchSentry/tree/botlist) as soon as this ticket is read, and every TwitchSentry installation that banned them through the list lifts that ban by itself within minutes. The channels that reported them are not counted for them again.
+        **Taken off at once.** The accounts below come off the [shared bot list](https://github.com/aaskjer/TwitchSentry/tree/botlist) as soon as this ticket is read, and every TwitchSentry installation that banned them through the list lifts that ban by itself within minutes. One requester takes 10 accounts a day off this way; more than that waits until a maintainer has read the ticket.
 
         You do not need TwitchSentry for this, and nothing else about you or the accounts is asked. **Everything on this page is public.**
 

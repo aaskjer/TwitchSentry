@@ -2,6 +2,10 @@
 # The relay removes them and writes the botlist branch before it answers; .github/scripts/botlist_removal.py
 # then says on the ticket what came off and closes it.
 #
+# A requester takes only so many accounts off a day (the relay counts); what a ticket names beyond that waits, and
+# the ticket stays open, until a maintainer sets the label 'botlist: confirmed' on it. Only that label makes a
+# removal final for the channels that reported the accounts.
+#
 # Anyone with a GitHub account can open these tickets, so everything in one is untrusted. The script reads
 # the ticket from the event file itself; nothing from the ticket is ever written into a command on this page.
 
@@ -9,7 +13,7 @@ name: Bot list removals
 
 on:
   issues:
-    types: [opened, edited]
+    types: [opened, edited, labeled]
 
 permissions:
   contents: read

@@ -947,8 +947,10 @@ channels reported there.
 - These bans are not on the [`!tsundo`](#chat-commands) list, so an undo always means a moderator's own
   action. To let an account back in, unban it on Twitch: the list never bans it here again.
 - **Listed by mistake?** Anyone can ask for an account to come off the list with *Report...* in the ☰ menu. It comes
-  off at once, every install that banned it through the list lifts that ban by itself, and the channels that
-  reported it are not counted for it again.
+  off at once, and every install that banned it through the list lifts that ban by itself. After that it takes three
+  independent reports to list it again. One requester takes 10 accounts a day off this way; a request that names
+  more waits for a maintainer, whose confirmation also keeps the channels that reported those accounts from being
+  counted for them again.
 - **Status** says which version of the list was read last and when, how many accounts on it are confirmed,
   how many were banned here, how many wait and how many bans were lifted after a removal, and how many
   accounts this install reported in the last 30 days.

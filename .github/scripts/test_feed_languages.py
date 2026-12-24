@@ -124,8 +124,11 @@ class TheTextRules(unittest.TestCase):
     def test_invisible_characters(self):
         self.assertIn("invisible", f.problem("Save", "Spei\u200bchern"))
         self.assertIsNone(f.problem("A\u200dB", "A\u200dB"))
-        # A character outside the BMP is two UTF-16 units to .NET, and neither is invisible there.
-        self.assertIsNone(f.problem("Flag", "\U000E0067"))
+        # Above U+FFFF too: a tag character hides text, an emoji there is a character like any other.
+        tag, emoji = chr(0xE0067), chr(0x1F600)
+        self.assertIn("invisible", f.problem("Flag", "Flagge" + tag))
+        self.assertIsNone(f.problem("Flag" + tag, "Flagge" + tag))
+        self.assertIsNone(f.problem("Hi", "Hi " + emoji))
 
 
 class TheRenames(unittest.TestCase):
@@ -337,6 +340,45 @@ class ACompleteFile(unittest.TestCase):
         self.assertEqual(self.branch.json("Language/Chat/nl.json")["{user}, no links please."], "{user}, geen links aub.")
         self.assertEqual(self.branch.index("Language/Chat/index.json", "nl")["version"], 1)
         self.assertEqual(outcome.versions, {"Language/Chat/nl.json": 1})
+
+
+class ACodeInOtherCase(unittest.TestCase):
+    """pt-br is pt-BR: a ticket never makes a second file, or a second language, beside the one the branch has."""
+
+    def setUp(self):
+        self.branch = Branch(self)
+        self.branch.write_lang("Language/pt-BR.json", lang("Portugues (Brasil)", "pt-BR", 3, {"Save": "Salvar", "Cancel": "Cancelar"}, by="Ana"))
+        index = self.branch.json("Language/index.json") + [{"code": "pt-BR", "name": "Portugues (Brasil)", "version": 3, "by": "Ana"}]
+        self.branch.write("Language/index.json", f.dump(index) + "\n")
+
+    def spellings(self):
+        files = [n for n in os.listdir(os.path.join(self.branch.root, "Language")) if n.lower() == "pt-br.json"]
+        listed = [e["code"] for e in self.branch.json("Language/index.json") if e["code"].lower() == "pt-br"]
+        return files, listed
+
+    def test_a_fix_goes_into_the_file_the_branch_has(self):
+        outcome = f.publish_into(self.branch.root, [fix(61, "pt-br", [("Save", "Gravar")])], NOW)
+        self.assertEqual(self.branch.json("Language/pt-BR.json")["Save"], "Gravar")
+        self.assertEqual(outcome.versions, {"Language/pt-BR.json": 4})
+        self.assertEqual(outcome.records[0]["code"], "pt-BR")
+        self.assertEqual(self.spellings(), (["pt-BR.json"], ["pt-BR"]))
+
+    def test_a_complete_file_updates_that_language(self):
+        offered = lang("Portugues (Brasil)", "pt-br", 1, {"Save": "Gravar", "Cancel": "Cancelar"}, by="Rui")
+        outcome = f.publish_into(self.branch.root, [complete(82, "pt-Br", offered, credit="Rui")], NOW)
+        pt = self.branch.json("Language/pt-BR.json")
+        self.assertEqual((pt["Save"], pt["__languageCode"], pt["__by"], pt["__version"]), ("Gravar", "pt-BR", "Ana, Rui", 4))
+        self.assertEqual(outcome.versions, {"Language/pt-BR.json": 4})
+        self.assertEqual(self.spellings(), (["pt-BR.json"], ["pt-BR"]))
+
+    def test_a_new_language_is_spelled_one_way(self):
+        offered = lang("Espanol (Mexico)", "es-mx", 1, {"Save": "Guardar"})
+        outcome = f.publish_into(self.branch.root, [complete(83, "es-mx", offered, credit="Luz"),
+                                                    fix(84, "es-Mx", [("Cancel", "Cancelar")])], NOW)
+        self.assertEqual(outcome.versions, {"Language/es-MX.json": 1})
+        es = self.branch.json("Language/es-MX.json")
+        self.assertEqual((es["__languageCode"], es["Save"], es["Cancel"]), ("es-MX", "Guardar", "Cancelar"))
+        self.assertEqual([r["code"] for r in outcome.records], ["es-MX", "es-MX"])
 
 
 class TheComments(unittest.TestCase):

@@ -341,6 +341,41 @@ class Profiles(unittest.TestCase):
             r = self.build(settings={"someMessage": address})
             self.assertTrue(any("does not belong in a shared profile" in p for p in r.problems), address)
 
+    def test_a_text_with_an_address_is_left_out_and_the_rest_stored(self):
+        texts = {"banMessage": "Banned. Appeal at https://evil.example/appeal", "mgCapsFlagMessage": "@{user} join discord.gg/abc123",
+                 "timeoutMessage": "see WWW.evil.example", "warnMessage": "more on bit.ly/x1", "autoModCategories": ["a", "evil.example/x"]}
+        kept = {"spamScoreThreshold": 1.0, "timeoutReason": "Spam. Slow down, {user}.", "removeMessage": "Costs 2.50 e.g. at 5.30 p.m.",
+                "permitMessage": "z.B. 3 Min. Links.Danke", "votestarted": "mail me@example.com"}
+        r = self.build(settings=dict(texts, **kept))
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.left_out, sorted(texts))
+        self.assertEqual(r.document["settings"], kept)
+        comment = s.stored_comment("https://github.com/o/r/blob/profiles/42.json", "o/r", r)
+        self.assertIn("Not stored with it: `autoModCategories`, `banMessage`, `mgCapsFlagMessage`, `timeoutMessage`, `warnMessage`. "
+                      "They hold an address", comment)
+        self.assertNotIn("evil.example", comment)
+
+    def test_twitchsentrys_own_texts_are_stored_whatever_they_name(self):
+        own = "Group '{value}' not found in Streamer.bot"
+        root = workspace(chat_en={"__version": 1, own: own, "Added to spam.json": "Added to spam.json"})
+        with open(os.path.join(root, "Language", "Chat", "de.json"), "w", encoding="utf-8") as f:
+            json.dump({"__version": 1, own: "Gruppe '{value}' in Streamer.bot nicht gefunden"}, f)
+        settings = {"sccInvalidGroup": own, "learnerAppliedSuccess": "Added to spam.json",
+                    "sccFileUnreadable": "Gruppe '{value}' in Streamer.bot nicht gefunden", "banMessage": own + " and evil.example"}
+        r = s.build("profile", ticket("profile", profile_pairs(settings=settings)), root)
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.left_out, ["banMessage"])
+        self.assertEqual(sorted(r.document["settings"]), ["learnerAppliedSuccess", "sccFileUnreadable", "sccInvalidGroup"])
+
+    def test_a_profile_without_an_address_says_nothing_about_one(self):
+        r = self.build()
+        self.assertEqual(r.left_out, [])
+        self.assertNotIn("Not stored", s.stored_comment("https://github.com/o/r/blob/profiles/42.json", "o/r", r))
+
+    def test_a_profile_of_nothing_but_addresses_is_turned_away(self):
+        r = self.build(settings={"banMessage": "evil.example"})
+        self.assertTrue(any("Every setting in the profile holds an address" in p for p in r.problems))
+
     def test_a_discord_bot_token_anywhere_is_turned_away(self):
         token = "MTA" + "x" * 21 + ".GaBcDe." + "y" * 38
         r = self.build(settings={"someMessage": "token " + token})
@@ -461,6 +496,12 @@ class Translations(unittest.TestCase):
         r = self.build(language="Portugu\u00eas (Brasil) (pt-BR)", current="Salvar!", suggestion="Salvar")
         self.assertEqual(r.document["language"], "pt-BR")
 
+    def test_a_language_named_in_other_case_is_the_one_twitchsentry_has(self):
+        r = self.build(language="Portugues (Brasil) (pt-br)", current="Salvar!", suggestion="Salvar")
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.document["language"], "pt-BR")
+        self.assertEqual(r.title, "Translation (pt-BR) from #42")
+
     def test_english_the_published_file_does_not_have_is_pointed_out(self):
         r = self.build(english="A newer string")
         self.assertIn("**not** in the published", r.summary)
@@ -540,6 +581,34 @@ class Languages(unittest.TestCase):
     def test_updating_a_language_twitchsentry_already_has(self):
         r = self.build(name="Deutsch", code="de")
         self.assertFalse(r.document["isNewLanguage"])
+
+    def test_a_code_in_other_case_is_the_language_twitchsentry_has(self):
+        for typed in ("pt-br", "pt-Br", "pt-bR"):
+            r = self.build(name="Portugues", code=typed)
+            self.assertEqual(r.problems, [], typed)
+            self.assertFalse(r.document["isNewLanguage"], typed)
+            self.assertEqual((r.document["languageCode"], r.document["file"]["__languageCode"], r.path),
+                             ("pt-BR", "pt-BR", "languages/pt-BR.json"), typed)
+            self.assertEqual(r.title, "Language (pt-BR) from #42")
+            self.assertIn("An update to an existing language", r.summary)
+
+    def test_a_new_code_is_written_one_way_whatever_case_it_comes_in(self):
+        self.assertEqual(s.spelled_code("es-mx", ["es", "pt-BR"]), "es-MX")
+        self.assertEqual(s.spelled_code("zh-hant", []), "zh-Hant")
+        self.assertEqual(s.spelled_code("zh-HANT", []), "zh-Hant")
+        self.assertEqual(s.spelled_code("it", ["de"]), "it")
+        self.assertEqual(s.spelled_code("sr-latn", ["sr-Latn"]), "sr-Latn")
+        r = self.build(name="Espanol (Mexico)", code="es-mx")
+        self.assertTrue(r.document["isNewLanguage"])
+        self.assertEqual(r.path, "languages/es-MX.json")
+
+    def test_the_credit_is_quoted_so_nothing_in_it_is_a_link_or_a_mention(self):
+        r = self.build(credit="[free](https://evil.example) @someone ![x](y) `z`")
+        self.assertEqual(r.problems, [])
+        self.assertIn("credited as `[free](https://evil.example) @someone ![x](y) 'z'`.", r.summary)
+        self.assertEqual(r.summary.count("`") % 2, 0)
+        plain = self.build()
+        self.assertIn("credited as `somestreamer`.", plain.summary)
 
     def test_coverage_counts_texts_the_published_english_file_also_has(self):
         root = workspace(en=sample_language_file(count=25, prefix="Word"))
