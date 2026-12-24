@@ -18,6 +18,19 @@ installation that banned it through this list lifts that ban. A request takes 10
 off this way; what it names beyond that waits until a maintainer has read it. Once a maintainer confirmed a
 removal, the installations that reported the account are not counted for it again.
 
+## What a report has to show
+
+A report is one installation's word, so the relay holds it against what Twitch itself says about the account:
+
+- `lurkbots` and `botwaves` take only accounts whose profile was never touched (the default picture, no
+  description), and only where the day Twitch made the account supports the report:
+  a known bot day (2024-05-05), at least 3 reported accounts made the same day, or for `botwaves` an
+  account at most 30 days old when it was first reported. An account that no longer fits leaves the list.
+  `spam` has no such test: its reason is a chat message, and no message ever reaches the relay.
+- Reporters are told apart by their network operator, not by their address, and an installation counts as a
+  reporter of its own once the relay has known it for 7 days. Until then its report lists an account and
+  confirms nothing, however many installations say the same.
+
 ## Reading the lists
 
 - `*.txt`: one login per line, only accounts at least **2 independent sources** reported (each a channel, or the second witness below).
@@ -29,7 +42,7 @@ removal, the installations that reported the account are not counted for it agai
   GitHub serves raw files with a five-minute cache, so polling faster gains nothing.
 - `changes.json`: every change since version `since`, oldest first (`add`, `update`, `remove` with
   `why`: `removed` on request, `gone` from Twitch, `protected`, `dropped` when its reports were
-  retracted or expired). A reader at `since` or later can catch up from this file alone.
+  retracted or expired, or Twitch no longer supports them). A reader at `since` or later can catch up from this file alone.
 - `removed.json`: ids removed on request in the last 365 days.
 
 Partners, affiliates, Twitch staff, well-known service bots and the maintainer's test account are never

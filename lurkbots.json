@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 66,
- "updated": "2026-12-24T17:28:38Z",
+ "version": 67,
+ "updated": "2026-12-24T17:44:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -171,16 +171,6 @@
    "reports": 1,
    "first": "2026-11-18",
    "last": "2026-11-18",
-   "reasons": [
-    "known_day"
-   ]
-  },
-  {
-   "id": "1076701175",
-   "login": "hmxlp20",
-   "reports": 1,
-   "first": "2026-10-23",
-   "last": "2026-10-23",
    "reasons": [
     "known_day"
    ]
