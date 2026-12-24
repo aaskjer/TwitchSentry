@@ -13,9 +13,10 @@ dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publi
 
 ## Was an account listed by mistake?
 
-[Request its removal](https://github.com/aaskjer/TwitchSentry/issues/new?template=botlist-removal.yml). It comes off the list as soon as the request is read, every TwitchSentry
-installation that banned it through this list lifts that ban, and the installations that reported it are
-not counted for it again.
+[Request its removal](https://github.com/aaskjer/TwitchSentry/issues/new?template=botlist-removal.yml). It comes off the list as soon as the request is read, and every TwitchSentry
+installation that banned it through this list lifts that ban. A request takes 10 accounts a day
+off this way; what it names beyond that waits until a maintainer has read it. Once a maintainer confirmed a
+removal, the installations that reported the account are not counted for it again.
 
 ## Reading the lists
 

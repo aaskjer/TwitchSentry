@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 65,
+ "version": 66,
  "since": 62,
  "changes": [
   {
@@ -29,6 +29,14 @@
    "id": "1076701060",
    "login": "rsiek71",
    "reports": 1
+  },
+  {
+   "v": 66,
+   "at": "2026-12-24T17:28:38Z",
+   "op": "remove",
+   "category": "lurkbot",
+   "id": "1076704608",
+   "why": "gone"
   }
  ]
 }
