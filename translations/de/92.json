@@ -1,0 +1,15 @@
+{
+  "type": "translation",
+  "issue": 92,
+  "submittedBy": "TicketRelay",
+  "submittedAt": "2026-12-24T11:48:50Z",
+  "language": "de",
+  "texts": [
+    {
+      "english": "Short answers to the questions this gets asked most.",
+      "current": "Kurze Antworten auf die Fragen, die am häufigsten kommen.",
+      "suggestion": "Kurze Antworten auf Fragen, die am häufigsten kommen."
+    }
+  ],
+  "why": "Test"
+}
