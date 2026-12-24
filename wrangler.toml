@@ -18,6 +18,7 @@ GITHUB_REPO = "aaskjer/TwitchSentry"
 GITHUB_BRANCH = "botlist"
 EXTERNAL_REPO = "isdsdataarchive/twitch_ban_lists"
 EXTERNAL_BRANCH = "main"
+PUBLIC_URL = "https://botlist.twitchsentry.workers.dev"
 
 [observability]
 enabled = true

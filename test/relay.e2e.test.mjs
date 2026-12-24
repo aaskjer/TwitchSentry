@@ -158,7 +158,7 @@ before(async () => {
   const vars = {
     TEST_MODE: "1", GITHUB_API: f + "/github", TWITCH_API: f + "/twitch/helix", TWITCH_AUTH: f + "/twitch/token",
     GITHUB_TOKEN: "gh-token", TICKET_TOKEN: "ticket-token", TWITCH_CLIENT_ID: "client-id", TWITCH_CLIENT_SECRET: "client-secret",
-    REMOVAL_KEY: "removal-key", HASH_SALT: "salt", EXTERNAL_REPO: "isds/lists", EXTERNAL_BRANCH: "main",
+    REMOVAL_KEY: "removal-key", UPLOAD_KEY: "upload-key", HASH_SALT: "salt", EXTERNAL_REPO: "isds/lists", EXTERNAL_BRANCH: "main",
   };
   const args = [path.join(root, "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--local", "--ip", "127.0.0.1",
     "--port", String(port), "--persist-to", persist, "--show-interactive-dev-session=false", "--log-level", "warn"];
@@ -210,7 +210,7 @@ const user = (id, login, extra = {}) => twitch.users.set(id, { id, login, displa
 test("an empty relay creates the branch on its first pass", async () => {
   const h = await call("GET", "/v1/health");
   assert.equal(h.status, 200);
-  assert.deepEqual(h.body.configured, { github: true, twitch: true, salt: true, removals: true, external: true, tickets: true });
+  assert.deepEqual(h.body.configured, { github: true, twitch: true, salt: true, removals: true, external: true, tickets: true, files: true });
   assert.deepEqual(h.body.external, { repo: "isds/lists", checkedAt: null, lists: {}, error: null });
   assert.equal(h.body.version, 0);
 
@@ -822,4 +822,163 @@ test("a ticket GitHub does not take costs nobody a turn", async () => {
   assert.equal(github.issues.length, filed);
   for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), opts)).status, 200);
   assert.equal((await ticket(ticketOf({ install }), opts)).status, 429);
+});
+
+// ---- The other forms, without a GitHub account ----
+
+const fromWindow = () => ({ version: "v4.2.0", install: randomUUID() });
+const fileAbout = (extra = {}) => ({ ...fromWindow(), confirmed: true, target: "window", language: "nl", languageName: "Nederlands",
+  credit: "Anouk", ...extra });
+const languageFile = '{\n  "__languageCode": "nl",\n  "Save": "Opsl' + String.fromCharCode(0xe1) + 'n ' + String.fromCodePoint(0x1f600) + '"\n}';
+const sendFile = (about, file, opts = {}) => call("POST", "/v1/language", file,
+  { ...opts, headers: { "X-Ticket": encodeURIComponent(JSON.stringify(about)), ...(opts.headers || {}) } });
+const fetchFile = (id, issue, key = "upload-key") =>
+  call("GET", `/v1/upload/${id}${issue === undefined ? "" : "?issue=" + issue}`, undefined, key === null ? {} : { headers: { Authorization: "Bearer " + key } });
+const uploadIn = issue => issue.body.match(/\n### Language file\n\n(\S+)\/v1\/upload\/([0-9a-f]{32})\n/);
+
+test("a removal, spam wording and a profile become the tickets their workflows read", async () => {
+  const opts = { ip: "100.80.1.1", now: TICKET_DAY + 10 * DAY + 60 };
+  const before = github.auth.length;
+
+  const gone = await call("POST", "/v1/removal", { ...fromWindow(), names: ["Some_Viewer", "@other_viewer"], why: "Real people. @aaskjer" }, opts);
+  assert.equal(gone.status, 200, gone.text);
+  assert.deepEqual(gone.body, { ok: true, number: 100 + github.issues.length, url: `https://github.com/aaskjer/TwitchSentry/issues/${100 + github.issues.length}` });
+  let issue = github.issues.at(-1);
+  assert.equal(issue.title, "Bot list removal: some_viewer and 1 more");
+  assert.deepEqual(issue.labels, ["botlist: removal", "via relay"]);
+  assert.match(issue.body, /\n### Accounts\n\nsome_viewer\nother_viewer\n\n### Why is it not a bot\?\n\n```text\nReal people\. @aaskjer\n```\n/);
+
+  const spam = await call("POST", "/v1/spam", { ...fromWindow(), confirmed: true, entries: "spamDomains: newsite\nkeywords: cheap viewers", context: "A wave." }, opts);
+  assert.equal(spam.status, 200, spam.text);
+  issue = github.issues.at(-1);
+  assert.deepEqual(issue.labels, ["share: spam list", "via relay"]);
+  assert.match(issue.body, /\n### Entries\n\n```text\nspamDomains: newsite\nkeywords: cheap viewers\n```\n\n### Where did it show up\?\n\n```text\nA wave\.\n```\n\n### TwitchSentry version\n\nv4\.2\.0\n\n### Before you submit\n\n- \[x\] Nothing above is/);
+
+  // A profile is longer than any other ticket: it has room of its own.
+  const settings = Object.fromEntries(Array.from({ length: 450 }, (_, i) => ["setting" + i, '"'.repeat(40)]));
+  const profileText = JSON.stringify({ twitchSentryProfile: 1, name: "Strict", twitchSentry: "v4.2.0", settings }, null, 2);
+  assert.ok(JSON.stringify(profileText).length > 64 * 1024 && profileText.length < 50000, String(profileText.length));
+  const profile = await call("POST", "/v1/profile", { ...fromWindow(), confirmed: true, name: "Strict", purpose: "For big chats.", profile: profileText }, opts);
+  assert.equal(profile.status, 200, profile.text);
+  issue = github.issues.at(-1);
+  assert.equal(issue.title, "Profile: Strict");
+  assert.deepEqual(issue.labels, ["share: profile", "via relay"]);
+  assert.ok(issue.body.includes("\n### Profile file\n\n```json\n" + profileText + "\n```\n\n### Before you submit\n\n- [x] The profile came from"), issue.body.slice(0, 400));
+  assert.ok(issue.body.length < 65536, "an issue takes it");
+  assert.deepEqual(github.auth.slice(before), ["Bearer ticket-token", "Bearer ticket-token", "Bearer ticket-token"]);
+
+  const filed = github.issues.length;
+  assert.match((await call("POST", "/v1/removal", { ...fromWindow(), names: ["not a name"] }, opts)).body.error, /not a Twitch name/);
+  assert.match((await call("POST", "/v1/spam", { ...fromWindow(), entries: "keywords: x" }, opts)).body.error, /not confirmed/);
+  assert.match((await call("POST", "/v1/profile", { ...fromWindow(), confirmed: true, name: "x", purpose: "y", profile: "no" }, opts)).body.error, /not a profile file/);
+  assert.equal((await call("POST", "/v1/spam", { ...fromWindow(), confirmed: true, entries: "keywords: " + "x".repeat(70000) }, opts)).status, 413);
+  for (const route of ["/v1/removal", "/v1/spam", "/v1/profile", "/v1/language"]) assert.equal((await call("GET", route)).status, 405, route);
+  assert.equal(github.issues.length, filed);
+
+  // They share an installation's ten a day with every other ticket.
+  const install = randomUUID();
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ...opts, ip: "100.80.2.1" })).status, 200);
+  const over = await call("POST", "/v1/removal", { version: "v4.2.0", install, names: ["some_viewer"] }, { ...opts, ip: "100.80.2.1" });
+  assert.equal(over.status, 429, over.text);
+  assert.match(over.body.error, /this installation today/);
+});
+
+test("a language file waits at the relay for the ticket it came with, and only the workflow's key reads it", async () => {
+  const at = TICKET_DAY + 11 * DAY + 60;
+  const opts = { ip: "100.81.1.1", now: at };
+  const h = await call("GET", "/v1/health");
+  assert.equal(h.body.configured.files, true);
+
+  const before = github.auth.length;
+  const r = await sendFile(fileAbout({ credit: "Anouk & dutchyray @aaskjer" }), languageFile, opts);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(github.auth.slice(before), ["Bearer ticket-token"]);
+  const issue = github.issues.at(-1);
+  const number = 100 + github.issues.length;
+  assert.equal(r.body.number, number);
+  assert.equal(issue.title, "Language (nl): Nederlands");
+  assert.deepEqual(issue.labels, ["share: language", "via relay"]);
+  assert.match(issue.body, /\n### What does the file translate\?\n\nThe settings window\n\n### Language name\n\nNederlands\n\n### Language code\n\nnl\n\n### Credit \(optional\)\n\n```text\nAnouk & dutchyray @aaskjer\n```\n/);
+  assert.match(issue.body, /\n### Before you submit\n\n- \[x\] This is my own translation/);
+  assert.ok(!issue.body.includes("Opsl"), "the file itself is not in the ticket");
+  const where = uploadIn(issue);
+  assert.ok(where, issue.body);
+  assert.equal(where[1], "https://botlist.twitchsentry.workers.dev", "the ticket names the relay's public address, whatever address took the file");
+  const id = where[2];
+
+  const got = await fetchFile(id, number);
+  assert.equal(got.status, 200, got.text);
+  assert.equal(got.text, languageFile, "byte for byte what the window sent");
+  assert.match(got.headers.get("Content-Type"), /^application\/json/);
+  assert.equal((await fetchFile(id, number, null)).status, 401);
+  assert.equal((await fetchFile(id, number, "removal-key")).status, 401, "another key of the relay's does not open it");
+  assert.equal((await fetchFile(id, number + 1)).status, 404, "another ticket naming the file gets nothing");
+  assert.equal((await fetchFile(id)).status, 404);
+  assert.equal((await fetchFile(id.replace(/^./, c => (c === "0" ? "1" : "0")), number)).status, 404);
+  assert.equal((await fetchFile("x", number)).status, 404);
+  assert.equal((await call("POST", `/v1/upload/${id}?issue=${number}`, {}, { headers: { Authorization: "Bearer upload-key" } })).status, 405);
+
+  // It is kept a week, then the hourly clean-up takes it.
+  await publish(at + 6 * DAY);
+  assert.equal((await fetchFile(id, number)).status, 200);
+  await publish(at + 7 * DAY + 3700);
+  assert.equal((await fetchFile(id, number)).status, 404);
+});
+
+test("a language file that cannot be read is refused, costs no turn and is not kept", async () => {
+  const opts = { ip: "100.82.1.1", now: TICKET_DAY + 12 * DAY + 60 };
+  const install = randomUUID();
+  const about = fileAbout({ install });
+  const filed = github.issues.length;
+  assert.match((await call("POST", "/v1/language", languageFile, opts)).body.error, /X-Ticket header is missing/);
+  assert.match((await sendFile("x", languageFile, opts)).body.error, /not a JSON object/);
+  assert.match((await call("POST", "/v1/language", languageFile, { ...opts, headers: { "X-Ticket": "%7Bnot json" } })).body.error, /not JSON/);
+  assert.match((await call("POST", "/v1/language", languageFile, { ...opts, headers: { "X-Ticket": "%E0%A4%A" } })).body.error, /not JSON/);
+  assert.match((await sendFile({ ...about, credit: "x".repeat(3000) }, languageFile, opts)).body.error, /missing or too long/);
+  assert.match((await sendFile({ ...about, confirmed: false }, languageFile, opts)).body.error, /not confirmed/);
+  assert.match((await sendFile({ ...about, credit: "" }, languageFile, opts)).body.error, /credit is empty/);
+  assert.match((await sendFile({ ...about, language: "nl/../x" }, languageFile, opts)).body.error, /language code/);
+  assert.match((await sendFile(about, "[1, 2]", opts)).body.error, /not a language file/);
+  assert.match((await sendFile(about, "", opts)).body.error, /not a language file/);
+  const big = await sendFile(about, "{" + " ".repeat(1000000) + "}", opts);
+  assert.equal(big.status, 413, big.text);
+  const notText = await fetch(base + "/v1/language", { method: "POST", body: new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]),
+    headers: { "X-Test-IP": opts.ip, "X-Test-Now": String(opts.now), "Content-Type": "application/json", "X-Ticket": encodeURIComponent(JSON.stringify(about)) } });
+  assert.equal(notText.status, 400);
+  assert.match((await notText.json()).error, /not UTF-8/);
+  assert.equal(github.issues.length, filed);
+
+  // A file GitHub does not take a ticket for is dropped again, and nobody loses a turn over it.
+  github.failIssues = 2;
+  for (let i = 0; i < 2; i++) {
+    const r = await sendFile(about, languageFile, opts);
+    assert.equal(r.status, 502, r.text);
+    assert.match(r.body.error, /GitHub did not take the ticket/);
+  }
+  assert.equal(github.issues.length, filed);
+
+  // Three files a day for an installation, on top of its ten tickets.
+  for (let i = 0; i < 3; i++) assert.equal((await sendFile(about, languageFile, opts)).status, 200);
+  const fourth = await sendFile(about, languageFile, opts);
+  assert.equal(fourth.status, 429, fourth.text);
+  assert.match(fourth.body.error, /language files from this installation today/);
+  assert.equal(fourth.headers.get("Retry-After"), String(DAY - 60));
+  for (let i = 0; i < 7; i++) assert.equal((await ticket(ticketOf({ install }), opts)).status, 200, "being turned away cost it none of its ten");
+  assert.equal((await ticket(ticketOf({ install }), opts)).status, 429);
+});
+
+test("twenty language files a day is all the relay keeps, whoever sends them", async () => {
+  const at = TICKET_DAY + 13 * DAY + 60;
+  // Two hours, so the hour everybody shares is not what stops it.
+  for (let i = 0; i < 20; i++)
+    assert.equal((await sendFile(fileAbout(), languageFile, { ip: `100.83.${i}.1`, now: at + (i < 10 ? 0 : 3600) + i })).status, 200);
+  const filed = github.issues.length;
+  const install = randomUUID();
+  const over = await sendFile(fileAbout({ install }), languageFile, { ip: "100.83.99.1", now: at + 2 * 3600 });
+  assert.equal(over.status, 429, over.text);
+  assert.match(over.body.error, /too many language files today/);
+  assert.equal(github.issues.length, filed);
+  // It cost that installation none of its tickets, and the next day files are taken again.
+  for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ip: "100.83.99.1", now: at + 2 * 3600 + i })).status, 200);
+  assert.equal((await sendFile(fileAbout(), languageFile, { ip: "100.83.98.1", now: at + DAY })).status, 200);
 });

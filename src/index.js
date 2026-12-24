@@ -2,7 +2,8 @@
 // It also files the tickets of whoever has no GitHub account.
 
 import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual } from "./rules.js";
-import { TICKET_LIMITS, parseTicket, issueOf, parseTranslation, issueOfTranslation, ticketsConfigured } from "./tickets.js";
+import { TICKET_LIMITS, parseTicket, issueOf, parseTranslation, issueOfTranslation, ticketsConfigured, filesConfigured,
+  parseRemovalTicket, issueOfRemoval, parseSpam, issueOfSpam, parseProfile, issueOfProfile, parseLanguage, issueOfLanguage } from "./tickets.js";
 import * as store from "./store.js";
 import { publish } from "./publish.js";
 import { createIssue } from "./github.js";
@@ -27,12 +28,12 @@ function clock(env, request) {
   return Math.floor(Date.now() / 1000);
 }
 
-async function readJson(request) {
+async function readJson(request, max = LIMITS.maxBody) {
   const type = (request.headers.get("Content-Type") || "").toLowerCase();
   if (!type.startsWith("application/json")) return { status: 415, error: "send application/json" };
-  if (Number(request.headers.get("Content-Length") || 0) > LIMITS.maxBody) return { status: 413, error: "body too large" };
+  if (Number(request.headers.get("Content-Length") || 0) > max) return { status: 413, error: "body too large" };
   const text = await request.text();
-  if (text.length > LIMITS.maxBody) return { status: 413, error: "body too large" };
+  if (text.length > max) return { status: 413, error: "body too large" };
   try {
     return { body: JSON.parse(text) };
   } catch {
@@ -101,49 +102,139 @@ async function retract(env, request) {
   return reply(200, { ok: true, retracted, ignored: parsed.ignored });
 }
 
-// A bug, an idea or a translation from a settings window, filed as an issue by the tickets' own account. Nothing of it is
-// stored here, and all three share one count.
-async function ticket(env, request, parse = parseTicket, issue = issueOf) {
+// One of the day's tickets for this network and this installation, and one of the hour's for everybody. `back` returns it.
+async function takeTurn(env, who, install, now) {
+  // The network's count comes first, then the installation's: one over its limit never uses up what others share.
+  // The installation is hashed apart from the bot list's, so a day's count matches nothing kept about reports.
+  const db = env.DB;
+  const installHash = await hashKey(env.HASH_SALT, "ticket", install);
+  const netKey = "tkt:" + who.netKey;
+  const installKey = "tkt:i:" + installHash;
+  if (await store.spendDay(db, netKey, now, 1) > TICKET_LIMITS.perNetworkPerDay)
+    return { response: refuse(429, "too many tickets from this network today", untilNextDay(now)) };
+  if (await store.spendDay(db, installKey, now, 1) > TICKET_LIMITS.perInstallPerDay) {
+    await store.spendDay(db, netKey, now, -1);
+    return { response: refuse(429, "too many tickets from this installation today", untilNextDay(now)) };
+  }
+  if (await store.spend(db, "tkt:all", now, 1) > TICKET_LIMITS.perHour) {
+    await store.spendDay(db, netKey, now, -1);
+    await store.spendDay(db, installKey, now, -1);
+    return { response: refuse(429, "too many tickets this hour", untilNextHour(now)) };
+  }
+  const back = async () => {
+    await store.spendDay(db, netKey, now, -1);
+    await store.spendDay(db, installKey, now, -1);
+    await store.spend(db, "tkt:all", now, -1);
+  };
+  return { back, installHash };
+}
+
+async function fileIssue(env, issue) {
+  try {
+    return await createIssue(env, issue);
+  } catch (err) {
+    return { error: String(err && err.message ? err.message : err) };
+  }
+}
+
+// A ticket from a settings window, filed as an issue by the tickets' own account: a bug, an idea, a translation, a bot
+// list removal, spam wording or a profile. Nothing of it is stored here, and all of them share one count.
+async function ticket(env, request, parse = parseTicket, issue = issueOf, maxBody = LIMITS.maxBody) {
   if (!ticketsConfigured(env)) return refuse(503, "tickets are not taken here at the moment");
   const now = clock(env, request);
   const who = await sender(env, request, now);
   if (who.response) return who.response;
-  const read = await readJson(request);
+  const read = await readJson(request, maxBody);
   if (read.error) return refuse(read.status, read.error);
   const parsed = parse(read.body);
   if (parsed.error) return refuse(400, parsed.error);
 
-  // The network's count comes first, then the installation's: one over its limit never uses up what others share.
-  // The installation is hashed apart from the bot list's, so a day's count matches nothing kept about reports.
-  const netKey = "tkt:" + who.netKey;
-  const installKey = "tkt:i:" + await hashKey(env.HASH_SALT, "ticket", parsed.install);
-  if (await store.spendDay(env.DB, netKey, now, 1) > TICKET_LIMITS.perNetworkPerDay)
-    return refuse(429, "too many tickets from this network today", untilNextDay(now));
-  if (await store.spendDay(env.DB, installKey, now, 1) > TICKET_LIMITS.perInstallPerDay) {
-    await store.spendDay(env.DB, netKey, now, -1);
-    return refuse(429, "too many tickets from this installation today", untilNextDay(now));
-  }
-  if (await store.spend(env.DB, "tkt:all", now, 1) > TICKET_LIMITS.perHour) {
-    await store.spendDay(env.DB, netKey, now, -1);
-    await store.spendDay(env.DB, installKey, now, -1);
-    return refuse(429, "too many tickets this hour", untilNextHour(now));
-  }
-
-  let made;
-  try {
-    made = await createIssue(env, issue(parsed));
-  } catch (err) {
-    made = { error: String(err && err.message ? err.message : err) };
-  }
+  const turn = await takeTurn(env, who, parsed.install, now);
+  if (turn.response) return turn.response;
+  const made = await fileIssue(env, issue(parsed));
   if (made.error) {
     // A ticket GitHub did not take costs nobody a turn.
-    await store.spendDay(env.DB, netKey, now, -1);
-    await store.spendDay(env.DB, installKey, now, -1);
-    await store.spend(env.DB, "tkt:all", now, -1);
+    await turn.back();
     console.warn("ticket:", made.error);
     return refuse(502, "GitHub did not take the ticket; try again later");
   }
   return reply(200, { ok: true, number: made.number, url: made.url });
+}
+
+// A complete language file is far too long for an issue: it waits here, and its ticket says where. The file is the
+// request's body as it stands, never parsed here; what the ticket says about it comes in a header.
+async function language(env, request) {
+  if (!filesConfigured(env)) return refuse(503, "language files are not taken here at the moment");
+  const now = clock(env, request);
+  const who = await sender(env, request, now);
+  if (who.response) return who.response;
+  const head = request.headers.get("X-Ticket") || "";
+  if (!head || head.length > TICKET_LIMITS.fileHeader) return refuse(400, "the X-Ticket header is missing or too long");
+  let about;
+  try {
+    about = JSON.parse(decodeURIComponent(head));
+  } catch {
+    return refuse(400, "the X-Ticket header is not JSON");
+  }
+  if (about === null || typeof about !== "object" || Array.isArray(about)) return refuse(400, "the X-Ticket header is not a JSON object");
+  if (Number(request.headers.get("Content-Length") || 0) > TICKET_LIMITS.fileBytes) return refuse(413, "file is too large");
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > TICKET_LIMITS.fileBytes) return refuse(413, "file is too large");
+  let file;
+  try {
+    file = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return refuse(400, "file is not UTF-8");
+  }
+  const parsed = parseLanguage({ ...about, file });
+  if (parsed.error) return refuse(400, parsed.error);
+
+  const turn = await takeTurn(env, who, parsed.install, now);
+  if (turn.response) return turn.response;
+  // Files have a count of their own on top: they are what fills the database.
+  const db = env.DB;
+  const fileKeys = ["file:i:" + turn.installHash, "file:all"];
+  const back = async () => {
+    await store.spendDays(db, fileKeys, now, -1);
+    await turn.back();
+  };
+  const [byInstall, inAll] = await store.spendDays(db, fileKeys, now, 1);
+  if (byInstall > TICKET_LIMITS.filesPerInstallPerDay || inAll > TICKET_LIMITS.filesPerDay) {
+    await back();
+    return refuse(429, byInstall > TICKET_LIMITS.filesPerInstallPerDay
+      ? "too many language files from this installation today" : "too many language files today", untilNextDay(now));
+  }
+
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  let made;
+  try {
+    await store.keepUpload(db, id, now, parsed.file);
+    const home = (env.PUBLIC_URL || new URL(request.url).origin).replace(/\/+$/, "");
+    made = await fileIssue(env, issueOfLanguage(parsed, `${home}/v1/upload/${id}`));
+  } catch (err) {
+    made = { error: String(err && err.message ? err.message : err) };
+  }
+  if (made.error) {
+    await store.dropUpload(db, id);
+    await back();
+    console.warn("language:", made.error);
+    return refuse(502, "GitHub did not take the ticket; try again later");
+  }
+  await store.bindUpload(db, id, made.number);
+  return reply(200, { ok: true, number: made.number, url: made.url });
+}
+
+// Read by the submissions workflow only: with its key, and with the number of the ticket the file came with.
+async function upload(env, request, id) {
+  const key = (env.UPLOAD_KEY || "").trim();
+  if (!key) return refuse(503, "language files are not configured yet");
+  const auth = (request.headers.get("Authorization") || "").trim();
+  if (!constantTimeEqual(auth, "Bearer " + key)) return refuse(401, "not allowed");
+  const issue = new URL(request.url).searchParams.get("issue") || "";
+  if (!/^[0-9a-f]{32}$/.test(id) || !/^[1-9][0-9]{0,9}$/.test(issue)) return refuse(404, "no such file");
+  const body = await store.readUpload(env.DB, id, Number(issue));
+  if (body === null) return refuse(404, "no such file");
+  return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 // Called by the removal workflow only; a removal is written to the branch before this answers.
@@ -262,6 +353,7 @@ async function health(env) {
       removals: Boolean(env.REMOVAL_KEY),
       external: Boolean(env.EXTERNAL_REPO),
       tickets: ticketsConfigured(env),
+      files: filesConfigured(env),
     },
   });
 }
@@ -287,7 +379,12 @@ export default {
         case "POST /v1/remove": return await remove(env, request);
         case "POST /v1/ticket": return await ticket(env, request);
         case "POST /v1/translation": return await ticket(env, request, parseTranslation, issueOfTranslation);
+        case "POST /v1/removal": return await ticket(env, request, parseRemovalTicket, issueOfRemoval);
+        case "POST /v1/spam": return await ticket(env, request, parseSpam, issueOfSpam);
+        case "POST /v1/profile": return await ticket(env, request, parseProfile, issueOfProfile, TICKET_LIMITS.profileBody);
+        case "POST /v1/language": return await language(env, request);
       }
+      if (request.method === "GET" && pathname.startsWith("/v1/upload/")) return await upload(env, request, pathname.slice(11));
       if (env.TEST_MODE === "1" && route === "POST /__test/publish") {
         const read = await readJson(request);
         return reply(200, await publish(env, { now: clock(env, request), force: Boolean(read.body && read.body.force) }));

@@ -14,15 +14,21 @@ the GitHub and Twitch keys live only in this Worker's secrets.
 | `POST /v1/remove` | the removal workflow | `{names, issue, by, confirmed}` with `Authorization: Bearer <REMOVAL_KEY>`; written to the branch before it answers with `removed`, `cleared`, `waiting`, `already` and `unlisted` |
 | `POST /v1/ticket` | settings windows | `{install, version, kind, area, title, detail, setup?, log?}`: a bug or an idea from somebody without a GitHub account, filed as an issue |
 | `POST /v1/translation` | settings windows | `{install, version, target, language, languageName?, texts: [{english, current?, suggestion}], why?}`: translation fixes from somebody without a GitHub account, filed as a share ticket |
+| `POST /v1/removal` | settings windows | `{install, version, names, why?}`: a request to take accounts off the bot list from somebody without a GitHub account, filed as a removal ticket |
+| `POST /v1/spam` | settings windows | `{install, version, confirmed, entries, context?}`: spam wording, filed as a share ticket |
+| `POST /v1/profile` | settings windows | `{install, version, confirmed, name, purpose, profile}`: a settings profile, filed as a share ticket |
+| `POST /v1/language` | settings windows | the language file as the body, `X-Ticket: <URL-encoded JSON>` with `{install, version, confirmed, target, language, languageName, credit}`: kept here, and filed as a share ticket that names it |
+| `GET /v1/upload/<id>?issue=<n>` | the submissions workflow | the language file ticket `n` came with, with `Authorization: Bearer <UPLOAD_KEY>` |
 | `GET /v1/health` | anyone | version, last commit, counts, which secrets are set, the second witness's files and errors |
 
 `category` is `spam`, `lurkbot` or `botwave`; `install` is a random version 4 UUID an installation keeps.
 
 ## Tickets without a GitHub account
 
-The settings window's ticket form can send a bug, an idea or translation fixes here instead of opening GitHub. The
-Worker files it as an issue, laid out like GitHub's own forms so the workflows read it as they read those, and marked
-with the label `via relay`. It answers `{ok, number, url}`.
+The settings window can send every ticket here instead of opening GitHub: a bug, an idea, translation fixes, a bot
+list removal, spam wording, a profile and a complete language file. The Worker files it as an issue, laid out like
+GitHub's own forms so the workflows read it as they read those, and marked with the label `via relay`. It answers
+`{ok, number, url}`.
 
 - **Tickets have an account of their own.** The secret `TICKET_TOKEN` is a classic token (`public_repo`) of
   [TicketRelay](https://github.com/TicketRelay), an account that does nothing else and is a collaborator here, so
@@ -38,17 +44,34 @@ with the label `via relay`. It answers `{ok, number, url}`.
   random id the installation also reports bots under. An installation names itself, so a network files twenty a
   day at most, whatever ids come from it. A ticket that cannot be read, one turned away for the hour and one
   GitHub did not take cost nobody a turn.
-- Nothing of a ticket is stored in D1, only the counters of the limits, under salted hashes of the network and of
-  the installation. The installation's hash is made apart from the bot list's, so it matches nothing kept about
-  reports, and the id never reaches the issue.
+- Nothing of a ticket is stored in D1 but a language file while it waits, only the counters of the limits, under
+  salted hashes of the network and of the installation. The installation's hash is made apart from the bot list's, so
+  it matches nothing kept about reports, and the id never reaches the issue.
 - **A translation** is filed as share-translation.yml lays its ticket out, labelled `share: translation` and
   `via relay`, its texts in one JSON block, so the submissions workflow takes it like any other: a pull request into
   the `submissions` branch, published only once the maintainer merges it. `target` is `window` or `chat`, `language`
   a language code; up to 100 texts of 2000 characters each, and an issue of 60000 at most. A text is kept exactly but
   for its line endings, because its English has to match the window's: one holding a control or zero-width character
   is refused, not cleaned. Translations count as tickets.
-- Removals from the bot list never come this way: a workflow acts on those, so they need the GitHub form and the
-  account behind it.
+- **The share forms and the removal form** are filed the same way, each as its form lays its ticket out and with its
+  form's label, so `community-submissions.yml` and `botlist-removal.yml` act on them as on a form filled in on
+  GitHub. What somebody typed stands in a code block; what stands plain was checked letter by letter (Twitch names, a
+  language code, a language's name). All of them count as tickets.
+  - **A removal** names up to 50 Twitch accounts. The removal workflow asks `/v1/remove` with the ticket's author,
+    which is the tickets' account for every one of these: all requests without a GitHub account share one requester's
+    ten accounts a day, and the rest of a ticket waits for `botlist: confirmed`.
+  - **Spam wording and a profile** need `confirmed: true`: the sender agreed in the window to the sentence the form
+    has its sender tick, and the relay ticks that box. Entries are lines of `list: entry`, up to 200. A profile is
+    the window's export as text, up to 50000 characters and in ASCII (the window writes every other character as its
+    escape), with a name of 40 characters and a purpose of 1000.
+  - **A complete language file** is far too long for an issue (65536 characters), so it waits in D1 and the ticket's
+    *Language file* names `PUBLIC_URL/v1/upload/<id>`. The file is the request's body, up to 1000000 bytes of UTF-8,
+    stored as it came and never parsed here; the submissions workflow checks it text by text. A credit is required,
+    since no GitHub name stands in for it. Only the secret `UPLOAD_KEY` reads a file, and only with the number of the
+    ticket it came with, so another ticket naming the same address gets nothing. A file is kept for 7 days, an
+    installation sends three a day and the relay takes twenty a day in all. Without `UPLOAD_KEY` the route answers
+    503 and `health` shows `configured.files` as false. The repository holds the same key as the Actions secret
+    `RELAY_UPLOAD_KEY`.
 - The variable `TICKETS_OFF = "1"` (dashboard, no deploy needed) switches the route off, as does taking the secret
   away; it then answers 503 and `health` shows `configured.tickets` as false.
 
