@@ -3,7 +3,8 @@
 .github/workflows/community-submissions.yml runs this whenever an issue carrying one of the share
 labels is opened or edited, and when a pull request into the submissions branch is merged. The ticket
 comes from one of the four forms in .github/ISSUE_TEMPLATE (share-spam-list, share-profile,
-share-translation, share-language), typed in by hand or prefilled by the settings window.
+share-translation, share-language), typed in by hand or prefilled by the settings window, or from the
+relay, which files the same ticket for whoever has no GitHub account (Relay/src/tickets.js).
 
 Spam wording and translations become one file in a pull request into the submissions branch. Merging it
 accepts the submission, and this script closes the ticket then, because GitHub only acts on "Closes #N"
@@ -95,6 +96,17 @@ LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")
 # The two shapes a dropped file's link has taken on github.com, old and current.
 ATTACHMENT_URL = re.compile(
     r"https://github\.com/(?:user-attachments/files/\d+|[\w.-]+/[\w.-]+/files/\d+)/[^\s)\]]+")
+
+# The relay files a ticket for whoever has no GitHub account, laid out like the form and with this label on it.
+# Only an account that may triage sets a label, so no ticket gives it to itself.
+VIA_RELAY = "via relay"
+# What the relay wraps in a code block that a form leaves plain; the block comes off before the value is read.
+RELAY_FENCED = {"spam": ["entries", "context"], "profile": ["name", "purpose"], "language": ["credit"]}
+RELAY_URL = "https://botlist.twitchsentry.workers.dev"
+# A complete language file is far too long for an issue the relay files, so the relay keeps it and the
+# ticket names where. Nothing but this address ever gets the key.
+RELAY_UPLOAD = re.compile("^" + re.escape(RELAY_URL) + r"/v1/upload/([0-9a-f]{32})$")
+RELAY_UPLOAD_DAYS = 7
 
 SUBMISSION_BRANCH = "submissions"
 PROFILE_BRANCH = "profiles"
@@ -806,6 +818,27 @@ def fetch_attachment(url):
         return response.read()
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def fetch_relay_upload(upload_id, number):
+    """The language file the relay keeps for this ticket: only this workflow's key reads it, and only with
+    the ticket's own number. A redirect is an error, so the key never travels on to another address."""
+    key = (os.environ.get("RELAY_UPLOAD_KEY") or "").strip()
+    if not key:
+        raise LookupError("RELAY_UPLOAD_KEY is not set")
+    request = urllib.request.Request("%s/v1/upload/%s?issue=%d" % (RELAY_URL, upload_id, number), headers={
+        "Authorization": "Bearer " + key, "User-Agent": "TwitchSentry-submission-bot"})
+    with urllib.request.build_opener(_NoRedirect).open(request, timeout=60) as response:
+        return response.read()
+
+
+def via_relay(issue):
+    return VIA_RELAY in [(label or {}).get("name") for label in issue.get("labels") or []]
+
+
 def english_keys(folder):
     english_file = read_json(os.path.join(folder, "en.json"), {})
     return set(k for k in english_file if not k.startswith("__")) if isinstance(english_file, dict) else set()
@@ -837,8 +870,26 @@ def build_language(issue, values, root):
     # link to the file, and that link is what actually shows up in the ticket.
     raw = unfence(values.get("file") or "")
     attached = ATTACHMENT_URL.search(raw)
+    relayed = via_relay(issue)
+    kept = RELAY_UPLOAD.match(raw.strip()) if relayed else None
+    # Nobody's GitHub name stands in for it: the ticket's author is the relay's own account.
+    if relayed and not credit:
+        result.problems.append("The ticket names nobody to credit the translation to.")
     content = None
-    if attached:
+    if kept:
+        try:
+            content = fetch_relay_upload(kept.group(1), issue["number"]).decode("utf-8-sig")
+        except LookupError:
+            print("RELAY_UPLOAD_KEY is not set for this repository - the file cannot be fetched.", file=sys.stderr)
+            result.problems.append("The file could not be fetched: this repository has no key yet for files sent "
+                                   "without a GitHub account.")
+        except urllib.error.HTTPError as ex:
+            result.problems.append(
+                "The file this ticket came with is no longer kept: one sent without a GitHub account waits for %d days."
+                % RELAY_UPLOAD_DAYS if ex.code == 404 else "The file could not be read back (HTTP %d)." % ex.code)
+        except (OSError, ValueError, http.client.HTTPException) as ex:
+            result.problems.append("The file could not be read back (%s)." % printable(str(ex), 80))
+    elif attached:
         try:
             content = fetch_attachment(attached.group(0)).decode("utf-8-sig")
         # Any failure of the download is told to the submitter: a dropped connection is an http.client error.
@@ -975,6 +1026,10 @@ def build(kind, issue, root, elsewhere=None):
                                "Open a new one from the form rather than editing the headings."
                                % ", ".join("*%s*" % m for m in missing))
         return result
+    if via_relay(issue):
+        for key in RELAY_FENCED.get(kind, []):
+            if values.get(key):
+                values[key] = unfence(values[key])
     if kind == "profile":
         return build_profile(issue, values, root)
     if kind == "language":
@@ -1018,12 +1073,14 @@ def comment(repo, number, text):
     run(["gh", "issue", "comment", str(number), "--repo", repo, "--body-file", write_temp(text)])
 
 
-def problems_comment(result):
+def problems_comment(result, relayed=False):
     opening = ("This profile could not be stored yet:" if result.kind == "profile"
                else "This ticket could not be turned into a pull request yet:")
-    return "\n".join([opening, ""]
-                     + ["- " + p for p in result.problems]
-                     + ["", "Edit the ticket to put it right, and it is checked again."])
+    # Whoever sent a ticket through the relay has no account to edit it with.
+    closing = ("It came from a settings window without a GitHub account, so it cannot be edited by whoever sent it: "
+               "sending it again from the window, with this put right, opens a new ticket." if relayed
+               else "Edit the ticket to put it right, and it is checked again.")
+    return "\n".join([opening, ""] + ["- " + p for p in result.problems] + ["", closing])
 
 
 def stored_comment(address, repo, result):
@@ -1423,7 +1480,7 @@ def main():
             return 0
         if result.problems:
             print("Ticket #%d has %d problem(s); telling the submitter." % (number, len(result.problems)))
-            comment(repo, number, problems_comment(result))
+            comment(repo, number, problems_comment(result, via_relay(issue)))
             return 0
         if result.nothing_new is not None:
             print("Ticket #%d holds nothing the feed could add." % number)

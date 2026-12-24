@@ -2,9 +2,9 @@
 # the profiles branch. The forms are .github/ISSUE_TEMPLATE/share-*.yml, and the work is done by
 # .github/scripts/submission.py, which also writes the front page of both branches.
 #
-# Anyone with a GitHub account can open these tickets, so everything in one is untrusted. The script
-# reads the ticket from the event file itself; nothing from the ticket is ever written into a command
-# on this page.
+# Anyone with a GitHub account can open these tickets, and the relay files them for whoever has none, so
+# everything in one is untrusted. The script reads the ticket from the event file itself; nothing from the
+# ticket is ever written into a command on this page.
 #
 # Pull requests need Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull
 # requests". A profile only needs contents: write, which is what commits it to the profiles branch.
@@ -48,6 +48,9 @@ jobs:
       - name: Handle the ticket
         env:
           GH_TOKEN: ${{ github.token }}
+          # Reads a language file the relay keeps for a ticket sent without a GitHub account. The script sends
+          # it to the relay's own address only.
+          RELAY_UPLOAD_KEY: ${{ secrets.RELAY_UPLOAD_KEY }}
         run: python3 .github/scripts/submission.py
 
   accepted:

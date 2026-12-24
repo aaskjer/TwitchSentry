@@ -20,6 +20,9 @@ LABEL = "botlist: removal"
 # Set by a maintainer who has read the ticket: everything it names comes off, whatever the day's limit, and the
 # channels that reported those accounts are not counted for them again. No issue form applies it.
 CONFIRMED = "botlist: confirmed"
+# On a ticket the relay filed for somebody without a GitHub account (Relay/src/tickets.js). Its author is the relay's
+# own account whoever sent it, so all of those share one requester's amount a day.
+VIA_RELAY = "via relay"
 FIELDS = [("accounts", "Accounts"), ("why", "Why is it not a bot?")]
 NO_RESPONSE = "_No response_"
 MAX_NAMES = 50
@@ -105,7 +108,7 @@ def codes(names):
     return ", ".join("`%s`" % printable(n) for n in names)
 
 
-def answer(result, unreadable):
+def answer(result, unreadable, relayed=False):
     """The comment for a removal the relay carried out."""
     named = lambda key: [a.get("login") or a.get("id") for a in result.get(key) or []]
     removed, cleared, waiting, already = named("removed"), named("cleared"), named("waiting"), named("already")
@@ -132,8 +135,9 @@ def answer(result, unreadable):
                   % (limit.get("perRequester"), limit.get("perDay")) if limit.get("perRequester") and limit.get("perDay")
                   else "only so many accounts a day")
         lines.append("Still on the list for now: %s. Without a maintainer's look the list gives up %s, so %s until a "
-                     "maintainer has read this ticket. It stays open for that."
-                     % (codes(waiting), amount, "this one waits" if len(waiting) == 1 else "these wait"))
+                     "maintainer has read this ticket. It stays open for that.%s"
+                     % (codes(waiting), amount, "this one waits" if len(waiting) == 1 else "these wait",
+                        " Requests sent without a GitHub account count as one requester together." if relayed else ""))
     if unlisted:
         lines.append("Not on the list at all: %s." % codes(unlisted))
     if unreadable:
@@ -205,7 +209,7 @@ def handle(event, repo, key, relay=ask_relay, gh=run):
     print("Ticket #%d: removed %d, cleared %d, waiting %d, not listed %d%s." % (
         number, len(result.get("removed") or []), len(result.get("cleared") or []), len(waiting),
         len(result.get("unlisted") or []), ", confirmed by a maintainer" if confirmed else ""))
-    comment(repo, number, answer(result, unreadable), gh)
+    comment(repo, number, answer(result, unreadable, VIA_RELAY in labels), gh)
     # What waits for a maintainer keeps its ticket open.
     if not waiting:
         close(repo, number, gh)
