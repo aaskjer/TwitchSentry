@@ -19,6 +19,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS external (login TEXT NOT NULL, list TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY (login, list)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, at INTEGER NOT NULL, issue INTEGER, body TEXT NOT NULL)",
 ];
 
 const IDS = "SELECT value FROM json_each(?1)";
@@ -75,6 +76,24 @@ export async function spendDay(db, key, now, amount) {
   const row = await db.prepare("INSERT INTO hits (k, at, n) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET n = hits.n + excluded.n RETURNING n")
     .bind(`${key}:d${day}`, (day + 1) * 86400, amount).first();
   return Number(row.n);
+}
+
+// A language file waiting for the submissions workflow. It belongs to one ticket, and only that ticket's number reads it.
+export function keepUpload(db, id, now, body) {
+  return db.prepare("INSERT INTO uploads (id, at, body) VALUES (?1, ?2, ?3)").bind(id, now, body).run();
+}
+
+export function bindUpload(db, id, issue) {
+  return db.prepare("UPDATE uploads SET issue = ?2 WHERE id = ?1").bind(id, issue).run();
+}
+
+export function dropUpload(db, id) {
+  return db.prepare("DELETE FROM uploads WHERE id = ?1").bind(id).run();
+}
+
+export async function readUpload(db, id, issue) {
+  const row = await db.prepare("SELECT body FROM uploads WHERE id = ?1 AND issue = ?2").bind(id, issue).first();
+  return row ? row.body : null;
 }
 
 export async function recordReports(db, { install, net, now, items }) {
@@ -251,7 +270,7 @@ export async function recentRemovals(db, since) {
 }
 
 // Hourly: expire old reports, trim the change log and forget what nothing points at any more.
-export async function prune(db, now, meta, { keepDays, changesDays }) {
+export async function prune(db, now, meta, { keepDays, changesDays, uploadDays }) {
   const keepFrom = now - keepDays * 86400;
   const changesFrom = now - changesDays * 86400;
   const last = await db.prepare("SELECT MAX(version) AS v FROM events WHERE at < ?1").bind(changesFrom).first();
@@ -263,6 +282,7 @@ export async function prune(db, now, meta, { keepDays, changesDays }) {
     db.prepare("DELETE FROM removals WHERE at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM unconfirmed WHERE at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM hits WHERE at < ?1").bind(now - 7200),
+    db.prepare("DELETE FROM uploads WHERE at < ?1").bind(now - uploadDays * 86400),
     db.prepare("DELETE FROM accounts WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM published WHERE published.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM touched WHERE touched.account_id = accounts.id)"),
     writeMeta(db, { changes_since: since, prune_at: now }),
   ]);

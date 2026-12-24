@@ -21,6 +21,8 @@ export const LIMITS = {
   removalsPerDay: 50,
   keepDays: 365,
   changesDays: 7,
+  // How long a language file sent without a GitHub account waits for the submissions workflow.
+  uploadDays: 7,
   recheckDays: 7,
   lockSeconds: 110,
   externalCheckSeconds: 1800,
