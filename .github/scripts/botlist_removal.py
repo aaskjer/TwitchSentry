@@ -17,6 +17,9 @@ import urllib.request
 
 RELAY_URL = "https://botlist.twitchsentry.workers.dev/v1/remove"
 LABEL = "botlist: removal"
+# Set by a maintainer who has read the ticket: everything it names comes off, whatever the day's limit, and the
+# channels that reported those accounts are not counted for them again. No issue form applies it.
+CONFIRMED = "botlist: confirmed"
 FIELDS = [("accounts", "Accounts"), ("why", "Why is it not a bot?")]
 NO_RESPONSE = "_No response_"
 MAX_NAMES = 50
@@ -78,9 +81,9 @@ def printable(text, limit=40):
     return s if len(s) <= limit else s[:limit] + "..."
 
 
-def ask_relay(names, number, by, key, url=RELAY_URL):
+def ask_relay(names, number, by, key, confirmed=False, url=RELAY_URL):
     """The relay's status and answer; status 0 when it could not be reached at all."""
-    payload = json.dumps({"names": names, "issue": number, "by": by}).encode("utf-8")
+    payload = json.dumps({"names": names, "issue": number, "by": by, "confirmed": bool(confirmed)}).encode("utf-8")
     request = urllib.request.Request(url, data=payload, method="POST", headers={
         "Content-Type": "application/json",
         "Authorization": "Bearer " + key,
@@ -104,23 +107,38 @@ def codes(names):
 
 def answer(result, unreadable):
     """The comment for a removal the relay carried out."""
-    removed = [a.get("login") or a.get("id") for a in result.get("removed") or []]
-    cleared = [a.get("login") or a.get("id") for a in result.get("cleared") or []]
+    named = lambda key: [a.get("login") or a.get("id") for a in result.get(key) or []]
+    removed, cleared, waiting, already = named("removed"), named("cleared"), named("waiting"), named("already")
     unlisted = list(result.get("unlisted") or [])
+    final = bool(result.get("final"))
     lines = []
     if removed:
+        it = "it" if len(removed) == 1 else "them"
         lines.append("Taken off the shared bot list: %s. Every TwitchSentry installation that banned %s through the list "
-                     "lifts that ban within minutes, and the channels that reported %s are not counted for %s again."
-                     % (codes(removed), "it" if len(removed) == 1 else "them", "it" if len(removed) == 1 else "them",
-                        "it" if len(removed) == 1 else "them"))
+                     "lifts that ban within minutes, and %s."
+                     % (codes(removed), it,
+                        "the channels that reported %s are not counted for %s again" % (it, it) if final
+                        else "it takes three independent reports to list %s again" % it))
     if cleared:
         lines.append("Reported but not on the list yet: %s. Those reports are dropped, so %s will not be listed from them."
                      % (codes(cleared), "it" if len(cleared) == 1 else "they"))
+    if already:
+        lines.append("Taken off earlier already: %s.%s"
+                     % (codes(already), " The channels that reported %s are not counted for %s again."
+                        % (("it", "it") if len(already) == 1 else ("them", "them")) if final else ""))
+    if waiting:
+        limit = result.get("limit") or {}
+        amount = ("%s accounts a day for one requester and %s a day in all"
+                  % (limit.get("perRequester"), limit.get("perDay")) if limit.get("perRequester") and limit.get("perDay")
+                  else "only so many accounts a day")
+        lines.append("Still on the list for now: %s. Without a maintainer's look the list gives up %s, so %s until a "
+                     "maintainer has read this ticket. It stays open for that."
+                     % (codes(waiting), amount, "this one waits" if len(waiting) == 1 else "these wait"))
     if unlisted:
         lines.append("Not on the list at all: %s." % codes(unlisted))
     if unreadable:
         lines.append("Not Twitch names, so left alone: %s." % codes(unreadable))
-    if (removed or cleared) and not result.get("committed"):
+    if (removed or cleared or (already and final)) and not result.get("committed"):
         lines.append("The list on GitHub is written again within a few minutes.")
     return "\n\n".join(lines)
 
@@ -151,6 +169,13 @@ def handle(event, repo, key, relay=ask_relay, gh=run):
     if issue.get("state") != "open" or issue.get("pull_request") or LABEL not in labels:
         print("Not an open removal ticket - nothing to do.")
         return 0
+    # Of the labels a ticket can get, only the maintainer's confirmation has it read again. The labelling itself
+    # confirms, and only what the ticket names at that moment: an edit made afterwards is the requester's again.
+    labelled = (event.get("label") or {}).get("name") if event.get("action") == "labeled" else None
+    if event.get("action") == "labeled" and labelled != CONFIRMED:
+        print("Another label - nothing to do.")
+        return 0
+    confirmed = labelled == CONFIRMED
     number = issue["number"]
     key = (key or "").strip()
     if not key:
@@ -169,17 +194,21 @@ def handle(event, repo, key, relay=ask_relay, gh=run):
         return 0
 
     login = (issue.get("user") or {}).get("login") or ""
-    status, result = relay(names, number, login if GITHUB_LOGIN.match(login) else None, key)
+    status, result = relay(names, number, login if GITHUB_LOGIN.match(login) else None, key, confirmed)
     if status != 200 or not isinstance(result, dict) or not result.get("ok"):
         print("The relay answered %s: %s" % (status, json.dumps(result)[:300]), file=sys.stderr)
         comment(repo, number, "Nothing was removed yet: the bot list did not take the request just now. It is tried "
                               "again as soon as the ticket is edited.", gh)
         return 1
 
-    print("Ticket #%d: removed %d, cleared %d, not listed %d." % (
-        number, len(result.get("removed") or []), len(result.get("cleared") or []), len(result.get("unlisted") or [])))
+    waiting = result.get("waiting") or []
+    print("Ticket #%d: removed %d, cleared %d, waiting %d, not listed %d%s." % (
+        number, len(result.get("removed") or []), len(result.get("cleared") or []), len(waiting),
+        len(result.get("unlisted") or []), ", confirmed by a maintainer" if confirmed else ""))
     comment(repo, number, answer(result, unreadable), gh)
-    close(repo, number, gh)
+    # What waits for a maintainer keeps its ticket open.
+    if not waiting:
+        close(repo, number, gh)
     return 0
 
 

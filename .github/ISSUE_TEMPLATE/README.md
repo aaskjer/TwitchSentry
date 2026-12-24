@@ -41,6 +41,10 @@ taken off by hand stays as it is. The other workflows route on `share: spam list
 `share: translation`, `share: language` and `botlist: removal`, which the forms apply themselves; without
 them a submission or a removal request is never picked up, and `ticket_labels.py` leaves those tickets alone.
 
+`botlist: confirmed` is the one label set by hand: on a removal ticket that stayed open because it names more
+accounts than a requester takes off in a day. Setting it takes everything the ticket names off the list, and only
+then are the channels that reported those accounts not counted for them again.
+
 ## Do not switch blank issues off yet
 
 The settings window opens the forms (`/issues/new?template=bug_report.yml&area=…&what-happened=…&setup=…`).

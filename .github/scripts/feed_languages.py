@@ -144,10 +144,8 @@ def problem(english, value):
     """None when the offered text can stand in for the English; otherwise why not."""
     if not value:
         return "is empty"
+    # By character, as .NET's copies of this rule go too: the tag characters above U+FFFF are invisible as well.
     for c in value:
-        # .NET looks at UTF-16 units, and half of a pair is never invisible there.
-        if ord(c) > 0xFFFF:
-            continue
         category = unicodedata.category(c)
         if (category == "Cf" or (category == "Cc" and c not in "\n\t")) and c not in english:
             return "holds an invisible character"
@@ -286,6 +284,21 @@ class Feed:
         if rel not in self.changed:
             self.changed.append(rel)
 
+    def spelled(self, folder, code):
+        """The code as the folder's language file spells it, whatever case a ticket uses: pt-br is pt-BR.json, never
+        a second file beside it. A language the folder lacks is lower case with its region in capitals (es-MX) or
+        its script capitalised (zh-Hant)."""
+        wanted = ("%s/%s.json" % (folder, code)).lower()
+        there = self.path(folder)
+        names = ["%s/%s" % (folder, name) for name in sorted(os.listdir(there))] if os.path.isdir(there) else []
+        for rel in names + sorted(rel for rel, file in self.loaded.items() if file is not None):
+            if rel.lower() == wanted:
+                return rel[len(folder) + 1:-len(".json")]
+        language, _, rest = code.partition("-")
+        if not rest:
+            return language.lower()
+        return "%s-%s" % (language.lower(), rest.title() if len(rest) == 4 else rest.upper())
+
     def english(self, folder):
         """English's texts in a folder, in their order."""
         file = self.load(folder + "/en.json")
@@ -408,6 +421,7 @@ def apply_translation(feed, document, record):
         return []
     rules = feed.renames[target]
     folders = feed.folders(target)
+    code = record["code"] = feed.spelled(folders[0], code)
     current = set(feed.english(folders[0]))
     texts, pending, left, wanted = {}, {}, {}, []
     for english, value in translation_items(document):
@@ -485,6 +499,7 @@ def apply_language(feed, document, record):
         record["left"] = {"": "the ticket carries no language file with a language code"}
         return []
     folder = feed.folders(target)[0]
+    code = record["code"] = feed.spelled(folder, code)
     rel = "%s/%s.json" % (folder, code)
     english = feed.english(folder)
     if not english:
