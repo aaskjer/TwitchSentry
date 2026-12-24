@@ -13,6 +13,9 @@ export const LIMITS = {
   installItemsPerHour: 2000,
   publishFrom: 1,
   banFrom: 2,
+  // An installation counts as a reporter of its own once the relay has known it this long; until then, and
+  // without a network operator to tell it by, its reports only keep an account listed.
+  installDays: 7,
   // A removal is a mistake undone: the account needs this many independent reporters to return, and once a
   // maintainer confirmed it, the installs that reported it are ignored for that account from then on.
   afterRemoval: 3,
@@ -54,6 +57,20 @@ export const REASONS = new Set([
   "known_day", "same_day",
   "follow_wave", "raid_swarm", "hate_raid", "bot_wave", "text_wave",
 ]);
+
+// What Twitch itself has to show about an account before a report of it counts. A report is a claim by whoever
+// sent it; the profile and the creation date are not. Spam has no such test: its reason is a chat message, which
+// never reaches the relay.
+export const EVIDENCE = {
+  // Creation days of known bot farms, as Silent Bot Protection ships them.
+  knownDays: ["2024-05-05"],
+  // This many reported accounts with an untouched profile, made the same UTC day, vouch for each other.
+  sameDay: 3,
+  // A bot wave account may also simply be new: made this many days before its first report at most.
+  youngDays: 30,
+  defaultAvatar: "user-default-pictures",
+  clustered: ["lurkbot", "botwave"],
+};
 
 // Accounts channels rely on; a misreport must never put one of them on everybody's ban list.
 export const SERVICE_BOTS = new Set([
@@ -181,7 +198,8 @@ function expandIPv6(ip) {
   return groups.map(g => parseInt(g, 16).toString(16));
 }
 
-// Reporters count as independent per network, not per address: an IPv4 /24 or an IPv6 /48.
+// The network an address belongs to, an IPv4 /24 or an IPv6 /48: what the hourly limits count by, and who
+// reported where Cloudflare names no operator.
 export function networkOf(ip) {
   if (typeof ip !== "string" || ip.length === 0) return null;
   const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -222,6 +240,34 @@ export function verdictOf(user) {
   return "ok";
 }
 
+// What the relay keeps of Twitch's answer: the creation time, its UTC day, and whether the profile was never touched.
+export function factsOf(user) {
+  const at = Date.parse(user && typeof user.created_at === "string" ? user.created_at : "");
+  const created = Number.isFinite(at) && at > 0 ? Math.floor(at / 1000) : 0;
+  const bare = String(user?.profile_image_url ?? "").toLowerCase().includes(EVIDENCE.defaultAvatar)
+    && String(user?.description ?? "").trim() === "";
+  return { created, day: created ? new Date(created * 1000).toISOString().slice(0, 10) : "", bare: bare ? 1 : 0 };
+}
+
+// Twitch shows a creation date in the viewer's own time zone, and installs match it that way: the day counts
+// wherever on earth it was that day, from UTC+14 to UTC-12.
+export function onKnownDay(created) {
+  if (!created) return false;
+  return EVIDENCE.knownDays.some(day => {
+    const start = Date.parse(day + "T00:00:00Z") / 1000;
+    return created >= start - 14 * 3600 && created < start + 36 * 3600;
+  });
+}
+
+// facts: {created, bare} as kept from Twitch; cluster: reported accounts with an untouched profile made the same day;
+// firstAt: the account's first report on this list.
+export function isSupported(category, facts, cluster, firstAt) {
+  if (!EVIDENCE.clustered.includes(category)) return true;
+  if (!facts || !facts.created || !facts.bare) return false;
+  if (onKnownDay(facts.created) || cluster >= EVIDENCE.sameDay) return true;
+  return category === "botwave" && facts.created >= firstAt - EVIDENCE.youngDays * 86400;
+}
+
 export function isPublishable(reports, removed) {
   return reports >= (removed ? LIMITS.afterRemoval : LIMITS.publishFrom);
 }
@@ -255,12 +301,21 @@ export function nextExternal(want, have) {
   return null;
 }
 
+// nets: the network operators among the established installations that reported the account. Whoever else
+// reported it (a new installation, one without a known operator) counts as one reporter together, and only
+// where no established one did: any number of made-up installations is still one voice.
 // A matching external entry counts as one more independent reporter, never for an exempt or a removed account.
 export function withWitness(row) {
-  const { nets, listed, exempt, ...rest } = row;
+  const { nets, listed, exempt, created, day, bare, ...rest } = row;
+  const own = Math.max(1, nets);
   const reasons = String(row.reasons || "");
-  if (!listed || exempt || row.removed_at != null) return { ...rest, reports: nets };
-  return { ...rest, reports: nets + 1, reasons: reasons ? reasons + "," + EXTERNAL_REASON : EXTERNAL_REASON };
+  if (!listed || exempt || row.removed_at != null) return { ...rest, reports: own };
+  return { ...rest, reports: own + 1, reasons: reasons ? reasons + "," + EXTERNAL_REASON : EXTERNAL_REASON };
+}
+
+// The network operator as the relay counts it; a request Cloudflare names none for has no operator.
+export function operatorOf(asn) {
+  return Number.isInteger(asn) && asn > 0 ? "as" + asn : null;
 }
 
 export function keyOf(category, id) {
@@ -288,7 +343,7 @@ export function diff(previous, desired, whyGone) {
 }
 
 // removed: by request; gone: Twitch no longer has it; protected: partner, affiliate, staff, a service bot or exempt;
-// dropped: its reports were retracted or expired. A removal concerns the row when the row's reports predate it,
+// dropped: its reports were retracted or expired, or Twitch no longer supports them. A removal concerns the row when the row's reports predate it,
 // since a returning account only counts reports made after its removal.
 export function whyGoneOf(account, row) {
   if (!account) return "dropped";
@@ -402,6 +457,19 @@ installation that banned it through this list lifts that ban. A request takes ${
 off this way; what it names beyond that waits until a maintainer has read it. Once a maintainer confirmed a
 removal, the installations that reported the account are not counted for it again.
 
+## What a report has to show
+
+A report is one installation's word, so the relay holds it against what Twitch itself says about the account:
+
+- \`lurkbots\` and \`botwaves\` take only accounts whose profile was never touched (the default picture, no
+  description), and only where the day Twitch made the account supports the report:
+  a known bot day (${EVIDENCE.knownDays.join(", ")}), at least ${EVIDENCE.sameDay} reported accounts made the same day, or for \`botwaves\` an
+  account at most ${EVIDENCE.youngDays} days old when it was first reported. An account that no longer fits leaves the list.
+  \`spam\` has no such test: its reason is a chat message, and no message ever reaches the relay.
+- Reporters are told apart by their network operator, not by their address, and an installation counts as a
+  reporter of its own once the relay has known it for ${LIMITS.installDays} days. Until then its report lists an account and
+  confirms nothing, however many installations say the same.
+
 ## Reading the lists
 
 - \`*.txt\`: one login per line, only accounts at least **${LIMITS.banFrom} ${sources}** reported${external ? " (each a channel, or the second witness below)" : ""}.
@@ -413,7 +481,7 @@ removal, the installations that reported the account are not counted for it agai
   GitHub serves raw files with a five-minute cache, so polling faster gains nothing.
 - \`changes.json\`: every change since version \`since\`, oldest first (\`add\`, \`update\`, \`remove\` with
   \`why\`: \`removed\` on request, \`gone\` from Twitch, \`protected\`, \`dropped\` when its reports were
-  retracted or expired). A reader at \`since\` or later can catch up from this file alone.
+  retracted or expired, or Twitch no longer supports them). A reader at \`since\` or later can catch up from this file alone.
 - \`removed.json\`: ids removed on request in the last ${LIMITS.keepDays} days.
 
 Partners, affiliates, Twitch staff, well-known service bots and the maintainer's test account are never

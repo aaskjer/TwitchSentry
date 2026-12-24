@@ -188,8 +188,9 @@ after(() => {
   try { rmSync(persist, { recursive: true, force: true }); } catch { /* workerd may still hold it on Windows */ }
 });
 
-async function call(method, route, body, { ip = "198.51.100.7", now = T0, headers = {} } = {}) {
-  const h = { "X-Test-IP": ip, "X-Test-Now": String(now), ...headers };
+// asn names the network operator ("none": Cloudflare named none); without it every network is its own operator.
+async function call(method, route, body, { ip = "198.51.100.7", now = T0, headers = {}, asn } = {}) {
+  const h = { "X-Test-IP": ip, "X-Test-Now": String(now), ...(asn === undefined ? {} : { "X-Test-ASN": String(asn) }), ...headers };
   if (body !== undefined && !("Content-Type" in h)) h["Content-Type"] = "application/json";
   const res = await fetch(base + route, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
   const text = await res.text();
@@ -203,7 +204,16 @@ const report = (who, items, opts) => call("POST", "/v1/report", { install: insta
 const retract = (who, items, opts) => call("POST", "/v1/retract", { install: install[who], version: "v3.2.0", retract: items }, opts);
 const publish = (now, force = false) => call("POST", "/__test/publish", { force }, { now });
 const removal = (body, key = "removal-key", now) => call("POST", "/v1/remove", body, { headers: { Authorization: "Bearer " + key }, now });
-const user = (id, login, extra = {}) => twitch.users.set(id, { id, login, display_name: login, type: "", broadcaster_type: "", ...extra });
+// A bot as the lists know it unless a test says otherwise: made on the known bot day, its profile never touched.
+const DEFAULT_PICTURE = "https://static-cdn.jtvnw.net/user-default-pictures-uv/13e5fa74-defa-11e9-809c-784f43822e80-profile_image-300x300.png";
+const OWN_PICTURE = "https://static-cdn.jtvnw.net/jtv_user_pictures/8a6381c7-d0c0-4576-b179-38bd5ce1d6af-profile_image-300x300.png";
+const user = (id, login, extra = {}) => twitch.users.set(id, {
+  id, login, display_name: login, type: "", broadcaster_type: "", description: "", profile_image_url: DEFAULT_PICTURE,
+  created_at: "2024-05-05T12:00:00Z", ...extra,
+});
+// The relay learns of an installation through any report, one it ignores included.
+const meet = (id, opts) => call("POST", "/v1/report", { install: id, version: "v3.2.0", reports: [{ category: "spam", id: "9", login: "nightbot", reason: "keyword" }] }, opts);
+const reportAs = (id, items, opts) => call("POST", "/v1/report", { install: id, version: "v3.2.0", reports: items }, opts);
 
 // ---- the story ----
 
@@ -227,6 +237,13 @@ test("an empty relay creates the branch on its first pass", async () => {
   const again = await publish(T0 + 120);
   assert.equal(again.body.changed, false);
   assert.equal(commitCount(), 1);
+});
+
+test("the installations of this story have been known for a month", async () => {
+  for (const id of Object.values(install)) {
+    const r = await meet(id, { now: T0 - 30 * DAY });
+    assert.deepEqual([r.status, r.body.accepted, r.body.ignored], [200, 0, [{ i: 0, why: "service_bot" }]], r.text);
+  }
 });
 
 test("one report lists an account once Twitch knows it", async () => {
@@ -678,6 +695,161 @@ test("fifty accounts a day come off without a maintainer, whoever asks", async (
   const confirmed = await removal({ names: names.slice(50), issue: 110, by: "requester-6", confirmed: true }, "removal-key", at + 500);
   assert.deepEqual(named(confirmed.body.removed), names.slice(50), "a maintainer's confirmation is not counted");
   assert.deepEqual(branch().spam.accounts, []);
+});
+
+// ---- who counts as a reporter ----
+
+const WHO_DAY = T0 - (T0 % DAY) + 430 * DAY;
+const known = { P: randomUUID(), Q: randomUUID(), R: randomUUID(), S: randomUUID(), T: randomUUID() };
+const spamOf = (id, login) => [{ category: "spam", id, login, reason: "keyword" }];
+const reportsOf = (list, id) => list.accounts.find(a => a.id === id)?.reports;
+
+test("an IPv4 and an IPv6 address of one network operator are one reporter, a second operator is another", async () => {
+  for (const id of Object.values(known)) await meet(id, { now: WHO_DAY });
+  const at = WHO_DAY + 8 * DAY;
+  user("5001", "op_bot_one");
+  await reportAs(known.P, spamOf("5001", "op_bot_one"), { ip: "198.18.1.1", asn: 64500, now: at });
+  await reportAs(known.Q, spamOf("5001", "op_bot_one"), { ip: "2001:db8:77::1", asn: 64500, now: at });
+  await publish(at + 60);
+  assert.equal(reportsOf(branch().spam, "5001"), 1, "two installations, two address families, one operator");
+  assert.equal(branch().raw["spam.txt"], "");
+
+  await reportAs(known.R, spamOf("5001", "op_bot_one"), { ip: "198.18.1.200", asn: 64501, now: at + 120 });
+  await publish(at + 180);
+  assert.equal(reportsOf(branch().spam, "5001"), 2, "the address's network no longer decides, the operator does");
+  assert.equal(branch().raw["spam.txt"], "op_bot_one\n");
+});
+
+test("an installation confirms nothing until the relay has known it a week", async () => {
+  const at = WHO_DAY + 8 * DAY + 600;
+  const fresh = randomUUID();
+  user("5002", "op_bot_two");
+  await reportAs(fresh, spamOf("5002", "op_bot_two"), { ip: "198.18.9.1", asn: 64509, now: at });
+  await publish(at + 60);
+  assert.equal(reportsOf(branch().spam, "5002"), 1, "its report lists the account");
+  await reportAs(known.P, spamOf("5002", "op_bot_two"), { ip: "198.18.1.1", asn: 64500, now: at + 120 });
+  await publish(at + 180);
+  assert.equal(reportsOf(branch().spam, "5002"), 1, "beside an established reporter it is no second one");
+  for (let i = 0; i < 5; i++)
+    await reportAs(randomUUID(), spamOf("5002", "op_bot_two"), { ip: `198.18.${20 + i}.1`, asn: 64520 + i, now: at + 200 + i });
+  await publish(at + 300);
+  assert.equal(reportsOf(branch().spam, "5002"), 1, "nor are any number of made-up installations");
+
+  await publish(at + 7 * DAY - 3600);
+  assert.equal(reportsOf(branch().spam, "5002"), 1, "not an hour early");
+  const p = await publish(at + 7 * DAY + 3700);
+  assert.equal(p.body.changed, true, p.text);
+  assert.equal(reportsOf(branch().spam, "5002"), 7, "a week on each of them counts, without reporting again");
+});
+
+test("reporters Cloudflare names no operator for are one voice together, and none beside a known one", async () => {
+  const at = WHO_DAY + 16 * DAY;
+  user("5003", "op_bot_three");
+  await reportAs(known.S, spamOf("5003", "op_bot_three"), { ip: "198.18.40.1", asn: "none", now: at });
+  await reportAs(known.T, spamOf("5003", "op_bot_three"), { ip: "198.18.41.1", asn: "none", now: at });
+  await publish(at + 60);
+  assert.equal(reportsOf(branch().spam, "5003"), 1);
+  await reportAs(known.P, spamOf("5003", "op_bot_three"), { ip: "198.18.1.1", asn: 64500, now: at + 120 });
+  await publish(at + 180);
+  assert.equal(reportsOf(branch().spam, "5003"), 1);
+  await reportAs(known.R, spamOf("5003", "op_bot_three"), { ip: "198.18.2.1", asn: 64501, now: at + 240 });
+  await publish(at + 300);
+  assert.equal(reportsOf(branch().spam, "5003"), 2);
+
+  // Repeated through a known operator, such a report counts from then on, as one from before operators were counted does.
+  await reportAs(known.T, spamOf("5003", "op_bot_three"), { ip: "198.18.41.1", asn: 64502, now: at + 360 });
+  await publish(at + 420);
+  assert.equal(reportsOf(branch().spam, "5003"), 3);
+  await reportAs(known.T, spamOf("5003", "op_bot_three"), { ip: "198.18.41.1", asn: 64500, now: at + 480 });
+  await reportAs(known.R, spamOf("5003", "op_bot_three"), { ip: "198.18.2.1", asn: "none", now: at + 480 });
+  await publish(at + 540);
+  assert.equal(reportsOf(branch().spam, "5003"), 3, "and keeps the operator it first came through");
+});
+
+// ---- what Twitch has to show for a report ----
+
+const SHOW_DAY = T0 - (T0 % DAY) + 450 * DAY;
+const on = (list, ids) => ids.filter(id => list.accounts.some(a => a.id === id));
+
+test("a lurk bot report counts only for an untouched profile made on a known bot day", async () => {
+  const at = SHOW_DAY;
+  user("5101", "old_viewer", { created_at: "2023-03-03T10:00:00Z" });
+  user("5102", "has_picture", { profile_image_url: OWN_PICTURE });
+  user("5103", "has_words", { description: "Hi, I watch streams." });
+  user("5104", "real_lurkbot");
+  user("5105", "far_east", { created_at: "2024-05-04T11:00:00Z" });
+  user("5106", "a_day_late", { created_at: "2024-05-06T13:00:00Z" });
+  user("5107", "no_date", { created_at: "" });
+  const ids = ["5101", "5102", "5103", "5104", "5105", "5106", "5107"];
+  const r = await reportAs(known.P, ids.map(id => ({ category: "lurkbot", id, login: twitch.users.get(id).login, reason: "known_day" })), { asn: 64500, now: at });
+  assert.equal(r.body.accepted, 7, r.text);
+  await reportAs(known.P, spamOf("5101", "old_viewer"), { asn: 64500, now: at });
+  await publish(at + 60);
+  let b = branch();
+  assert.deepEqual(on(b.lurkbots, ids), ["5104", "5105"], "the day counts wherever on earth it was that day");
+  assert.deepEqual(on(b.spam, ids), ["5101"], "spam has no such test");
+  assert.deepEqual(on(b.botwaves, ids), []);
+
+  // A second reporter changes nothing about what Twitch shows.
+  await reportAs(known.R, [{ category: "lurkbot", id: "5102", login: "has_picture", reason: "known_day" }], { ip: "198.18.2.1", asn: 64501, now: at + 120 });
+  await publish(at + 180);
+  assert.deepEqual(on(branch().lurkbots, ids), ["5104", "5105"]);
+
+  // The weekly look at Twitch follows a profile that changes, either way.
+  user("5104", "real_lurkbot", { description: "Now a person." });
+  user("5102", "has_picture");
+  await publish(at + 8 * DAY);
+  b = branch();
+  assert.deepEqual(on(b.lurkbots, ids), ["5102", "5105"]);
+  assert.equal(reportsOf(b.lurkbots, "5102"), 2);
+  assert.deepEqual(b.changes.changes.filter(c => c.id === "5104").at(-1), { v: b.index.version, at: iso(at + 8 * DAY), op: "remove", category: "lurkbot", id: "5104", why: "dropped" });
+});
+
+test("three reported accounts made the same day vouch for each other, two do not", async () => {
+  const at = SHOW_DAY + 10 * DAY;
+  const made = { created_at: "2025-02-02T08:00:00Z" };
+  user("5201", "same_day_a", made);
+  user("5202", "same_day_b", made);
+  user("5203", "same_day_c", { created_at: "2025-02-02T23:30:00Z" });
+  user("5204", "same_day_d", { ...made, profile_image_url: OWN_PICTURE });
+  const ids = ["5201", "5202", "5203", "5204"];
+  const lurk = id => ({ category: "lurkbot", id, login: twitch.users.get(id).login, reason: "same_day" });
+  await reportAs(known.P, [lurk("5201"), lurk("5202"), lurk("5204")], { asn: 64500, now: at });
+  await publish(at + 60);
+  assert.deepEqual(on(branch().lurkbots, ids), [], "two untouched ones and one with a picture are not three");
+
+  await reportAs(known.R, [lurk("5203")], { ip: "198.18.2.1", asn: 64501, now: at + 120 });
+  await publish(at + 180);
+  let b = branch();
+  assert.deepEqual(on(b.lurkbots, ids), ["5201", "5202", "5203"], "the third lists the two that waited");
+  assert.deepEqual(on(b.botwaves, ids), [], "each list counts its own reports");
+
+  const back = await retract("A", [{ id: "5203" }], { now: at + 240 });
+  assert.equal(back.body.retracted, 0, "another installation's report is not its to take back");
+  await call("POST", "/v1/retract", { install: known.R, version: "v3.2.0", retract: [{ id: "5203", category: "lurkbot" }] }, { ip: "198.18.2.1", asn: 64501, now: at + 240 });
+  await publish(at + 300);
+  b = branch();
+  assert.deepEqual(on(b.lurkbots, ids), [], "and without it the two are two again");
+  assert.deepEqual(b.changes.changes.filter(c => ids.includes(c.id) && c.v === b.index.version).map(c => [c.op, c.id, c.why]),
+    [["remove", "5201", "dropped"], ["remove", "5202", "dropped"], ["remove", "5203", "dropped"]]);
+});
+
+test("a bot wave account may also simply be new, a lurk bot may not", async () => {
+  const at = SHOW_DAY + 20 * DAY;
+  user("5301", "new_follower", { created_at: iso(at - 10 * DAY) });
+  user("5302", "old_follower", { created_at: iso(at - 400 * DAY) });
+  user("5303", "new_with_picture", { created_at: iso(at - 2 * DAY), profile_image_url: OWN_PICTURE });
+  const ids = ["5301", "5302", "5303"];
+  const wave = ids.map(id => ({ category: "botwave", id, login: twitch.users.get(id).login, reason: "follow_wave" }));
+  await reportAs(known.P, [...wave, { category: "lurkbot", id: "5301", login: "new_follower", reason: "same_day" }], { asn: 64500, now: at });
+  await publish(at + 60);
+  const b = branch();
+  assert.deepEqual(on(b.botwaves, ids), ["5301"]);
+  assert.deepEqual(on(b.lurkbots, ids), []);
+  // Reported again once it is older than that, it is as old as it was at its first report.
+  await reportAs(known.P, wave.slice(0, 1), { asn: 64500, now: at + 25 * DAY });
+  await publish(at + 25 * DAY + 60);
+  assert.deepEqual(on(branch().botwaves, ids), ["5301"]);
 });
 
 // ---- tickets without a GitHub account ----

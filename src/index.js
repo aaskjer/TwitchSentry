@@ -1,7 +1,7 @@
 // TwitchSentry bot list relay: installs report here, the cron writes the public `botlist` branch.
 // It also files the tickets of whoever has no GitHub account.
 
-import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual } from "./rules.js";
+import { LIMITS, parseReport, parseRetract, parseRemoval, networkOf, operatorOf, hashKey, constantTimeEqual } from "./rules.js";
 import { TICKET_LIMITS, parseTicket, issueOf, parseTranslation, issueOfTranslation, ticketsConfigured, filesConfigured,
   parseRemovalTicket, issueOfRemoval, parseSpam, issueOfSpam, parseProfile, issueOfProfile, parseLanguage, issueOfLanguage } from "./tickets.js";
 import * as store from "./store.js";
@@ -49,7 +49,17 @@ function untilNextDay(now) {
   return { "Retry-After": String(86400 - (now % 86400)) };
 }
 
-// Who is asking, as salted hashes: the network for independence and limits, never the address itself.
+// The network operator Cloudflare names for the request. Tests name one with a header, "none" for a request
+// without; a test that names nothing gets an operator per network, so its addresses stay apart.
+function operator(env, request, net) {
+  if (env.TEST_MODE !== "1") return operatorOf(request.cf ? request.cf.asn : null);
+  const named = request.headers.get("X-Test-ASN");
+  if (named === null) return "net:" + net;
+  return /^\d+$/.test(named) ? operatorOf(Number(named)) : null;
+}
+
+// Who is asking, as salted hashes: the network for limits, its operator for independence, never the address itself.
+// Two addresses of one operator (a line's IPv4 and IPv6, two customers of one provider) are one reporter.
 async function sender(env, request, now) {
   if (!env.HASH_SALT) return { response: refuse(503, "the relay is not configured yet") };
   const ip = (env.TEST_MODE === "1" && request.headers.get("X-Test-IP")) || request.headers.get("CF-Connecting-IP");
@@ -58,7 +68,8 @@ async function sender(env, request, now) {
   const netKey = await hashKey(env.HASH_SALT, "net", net);
   if (await store.spend(env.DB, "req:" + netKey, now, 1) > LIMITS.netRequestsPerHour)
     return { response: refuse(429, "too many requests from this network", untilNextHour(now)) };
-  return { netKey };
+  const by = operator(env, request, net);
+  return { netKey, reporter: by ? store.OPERATOR + await hashKey(env.HASH_SALT, "asn", by) : netKey };
 }
 
 async function spendItems(env, netKey, installKey, now, n) {
@@ -79,8 +90,9 @@ async function report(env, request) {
   const installKey = await hashKey(env.HASH_SALT, "install", parsed.install);
   if (!await spendItems(env, who.netKey, installKey, now, parsed.items.length))
     return refuse(429, "too many reports this hour", untilNextHour(now));
+  await store.seeInstall(env.DB, installKey, now);
   const result = parsed.items.length
-    ? await store.recordReports(env.DB, { install: installKey, net: who.netKey, now, items: parsed.items })
+    ? await store.recordReports(env.DB, { install: installKey, net: who.reporter, now, items: parsed.items })
     : { accepted: 0, ignored: [] };
   const ignored = [...parsed.ignored, ...result.ignored].sort((a, b) => a.i - b.i);
   return reply(200, { ok: true, accepted: result.accepted, ignored });

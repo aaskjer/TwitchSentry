@@ -1,6 +1,7 @@
 // One publish pass: check accounts with Twitch, turn touched accounts into events, write the branch.
 
-import { LIMITS, CATEGORIES, EXEMPT_IDS, diff, isPublishable, keyOf, whyGoneOf, verdictOf, buildFiles } from "./rules.js";
+import { LIMITS, CATEGORIES, EXEMPT_IDS, EVIDENCE, diff, isPublishable, isSupported, factsOf, withWitness, keyOf, whyGoneOf, verdictOf,
+  buildFiles } from "./rules.js";
 import * as store from "./store.js";
 import { getUsers, twitchConfigured } from "./twitch.js";
 import { commitFiles } from "./github.js";
@@ -50,8 +51,13 @@ export async function verifyAccounts(env, db, now) {
     const u = users.get(r.id);
     return { id: r.id, status: invalid.has(r.id) ? "invalid" : verdictOf(u), login: u ? u.login : null };
   });
-  const changed = updates.filter((u, i) => u.status !== rows[i].status || (u.login && u.login !== rows[i].login)).map(u => u.id);
+  // The profile and the creation date decide what a report is worth, so a change in them is a change too.
+  const facts = rows.filter(r => users.has(r.id)).map(r => ({ id: r.id, ...factsOf(users.get(r.id)) }));
+  const known = new Map(rows.map(r => [r.id, r]));
+  const moved = new Set(facts.filter(f => known.get(f.id).created !== f.created || known.get(f.id).bare !== f.bare).map(f => f.id));
+  const changed = updates.filter((u, i) => u.status !== rows[i].status || (u.login && u.login !== rows[i].login) || moved.has(u.id)).map(u => u.id);
   const stmts = [store.setChecked(db, updates, now), store.writeMeta(db, { twitch_error: "" })];
+  if (facts.length) stmts.push(store.setFacts(db, facts));
   if (changed.length) stmts.push(store.touch(db, changed));
   await db.batch(stmts);
   return { checked: rows.length, changed: changed.length };
@@ -60,17 +66,19 @@ export async function verifyAccounts(env, db, now) {
 async function diffTouched(db, version, now) {
   const touched = await store.readTouched(db, TOUCHED_PER_ROUND);
   if (touched.length === 0) return { events: [], version, drained: true };
-  const ids = touched.map(t => t.account_id);
+  const own = touched.map(t => t.account_id);
   const upTo = Math.max(...touched.map(t => t.at));
-  const [rows, previous, states] = await Promise.all([
-    store.desiredRows(db, ids), store.publishedRows(db, ids), store.accountStates(db, ids),
-  ]);
-  const desired = rows.filter(r => isPublishable(r.reports, r.removed_at != null));
+  const ids = [...new Set([...own, ...await store.dayMates(db, own, EVIDENCE)])];
+  const { rows, previous, states, clusters } = await store.diffInputs(db, ids, now - LIMITS.installDays * 86400, EVIDENCE);
+  const desired = rows
+    .filter(r => isSupported(r.category, r, clusters.get(r.category + ":" + r.day) ?? 0, r.first_at))
+    .map(withWitness)
+    .filter(r => isPublishable(r.reports, r.removed_at != null));
   const events = diff(previous, desired, row => whyGoneOf(states.get(row.id), row));
   const kept = new Set(desired.map(r => keyOf(r.category, r.id)));
   const removedKeys = previous.map(r => keyOf(r.category, r.id)).filter(k => !kept.has(k));
   const next = events.length ? version + 1 : version;
-  await store.applyDiff(db, { desired, removedKeys, events, version: next, now, touchedIds: ids, touchedUpTo: upTo });
+  await store.applyDiff(db, { desired, removedKeys, events, version: next, now, touchedIds: own, touchedUpTo: upTo });
   return { events, version: next, drained: touched.length < TOUCHED_PER_ROUND };
 }
 
