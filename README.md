@@ -77,8 +77,17 @@ GitHub's own forms so the workflows read it as they read those, and marked with 
 
 ## Rules
 
-- **Independent means another network.** Each installation counts once per account, with the network it first
-  reported from (IPv4 /24, IPv6 /48). Addresses and install ids are stored only as salted hashes.
+- **Independent means another network operator.** Each installation counts once per account, by the operator
+  (the AS number Cloudflare names) of the network it first reported from, and only once the relay has known it for
+  7 days (`installDays`). Reports from newer installations, and from requests no operator is known for, list an
+  account and confirm nothing: together they are one reporter, and none beside an established one. Addresses,
+  operators and install ids are stored only as salted hashes; the hourly limits count by network (IPv4 /24, IPv6 /48).
+- **Twitch has to support a report.** `lurkbot` and `botwave` list an account only with an untouched profile (the
+  default picture, no description) and a creation day that fits: a known bot day (`EVIDENCE.knownDays`, wherever on
+  earth it was that day), at least 3 reported untouched accounts of the same UTC day, or for `botwave` an account at
+  most 30 days old at its first report. `spam` is taken at the reporter's word: its reason is a chat message, and none
+  reaches the relay. The facts come with the weekly check (table `facts`), and an account that no longer fits leaves
+  with `why: dropped`.
 - One report lists an account; installations ban from `banFrom` (2) reports; the `.txt` files hold only those.
 - **The second witness.** A reported account on the matching group of
   [isdsdataarchive/twitch_ban_lists](https://github.com/isdsdataarchive/twitch_ban_lists) (`EXTERNAL_REPO`) counts one
@@ -88,7 +97,7 @@ GitHub's own forms so the workflows read it as they read those, and marked with 
   read every 30 minutes through the GitHub API, then one changed file per pass.
 - Partners, affiliates and staff (as Twitch reports them), well-known service bots and the maintainer's test account are never listed.
   Accounts are checked again weekly, so renames follow and deleted accounts leave.
-- **A removal needs three networks to undo.** A removed account returns only with three independent reporters.
+- **A removal needs three reporters to undo.** A removed account returns only with three independent reporters.
   A requester takes 10 accounts a day off and all requesters together 50 (`removalsPerRequesterPerDay`,
   `removalsPerDay`), the first a ticket names; the rest is answered as `waiting` and its ticket stays open.
 - **A maintainer's confirmation is final for the reporters.** The label `botlist: confirmed` on the ticket sends

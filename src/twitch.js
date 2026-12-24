@@ -33,7 +33,8 @@ async function token(env, db, renew) {
   return fresh.token;
 }
 
-// Up to 100 ids and logins together; the answer maps id -> {id, login, type, broadcaster_type}.
+// Up to 100 ids and logins together; the answer maps id -> {id, login, type, broadcaster_type, created_at,
+// description, profile_image_url}.
 export async function getUsers(env, db, { ids = [], logins = [] }) {
   const found = new Map();
   if (ids.length + logins.length === 0) return found;
@@ -59,7 +60,10 @@ export async function getUsers(env, db, { ids = [], logins = [] }) {
     }
     const body = await res.json();
     for (const u of body.data || [])
-      found.set(String(u.id), { id: String(u.id), login: String(u.login).toLowerCase(), type: u.type || "", broadcaster_type: u.broadcaster_type || "" });
+      found.set(String(u.id), {
+        id: String(u.id), login: String(u.login).toLowerCase(), type: u.type || "", broadcaster_type: u.broadcaster_type || "",
+        created_at: u.created_at || "", description: u.description || "", profile_image_url: u.profile_image_url || "",
+      });
     return found;
   }
 }

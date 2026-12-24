@@ -1,7 +1,5 @@
 // D1 access. Lists travel as one JSON parameter through json_each, so a batch costs one query, not one per row.
 
-import { withWitness } from "./rules.js";
-
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, login TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', checked_at INTEGER NOT NULL DEFAULT 0, removed_at INTEGER)",
   "CREATE INDEX IF NOT EXISTS accounts_login ON accounts(login)",
@@ -20,7 +18,19 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS external (login TEXT NOT NULL, list TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY (login, list)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, at INTEGER NOT NULL, issue INTEGER, body TEXT NOT NULL)",
+  // What Twitch says about an account beyond its status: created_at 0 and day '' when Twitch gave no date.
+  "CREATE TABLE IF NOT EXISTS facts (account_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, day TEXT NOT NULL, bare INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS facts_day ON facts(day)",
+  "CREATE TABLE IF NOT EXISTS installs (install TEXT PRIMARY KEY, first_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS reports_install ON reports(install)",
+  // Once: the installations that reported before the relay kept track of them are as old as their first report.
+  "INSERT INTO installs (install, first_at) SELECT install, MIN(first_at) FROM reports WHERE NOT EXISTS (SELECT 1 FROM meta WHERE k = 'installs_from_reports') GROUP BY install ON CONFLICT(install) DO NOTHING",
+  "INSERT INTO meta (k, v) VALUES ('installs_from_reports', '1') ON CONFLICT(k) DO NOTHING",
 ];
+
+// reports.net names who reported: the network operator with this prefix, or the bare hash of the address's network
+// where none is known (and in every row from before operators were counted). Only the first is a reporter of its own.
+export const OPERATOR = "a:";
 
 const IDS = "SELECT value FROM json_each(?1)";
 
@@ -96,6 +106,11 @@ export async function readUpload(db, id, issue) {
   return row ? row.body : null;
 }
 
+// The first time an installation is heard from starts its waiting time; nothing later moves it.
+export function seeInstall(db, install, now) {
+  return db.prepare("INSERT INTO installs (install, first_at) VALUES (?1, ?2) ON CONFLICT(install) DO NOTHING").bind(install, now).run();
+}
+
 export async function recordReports(db, { install, net, now, items }) {
   const ids = JSON.stringify([...new Set(items.map(i => i.id))]);
   const [known, voided] = await db.batch([
@@ -119,7 +134,8 @@ export async function recordReports(db, { install, net, now, items }) {
   await db.batch([
     db.prepare("INSERT INTO accounts (id, login) SELECT json_extract(value, '$.id'), json_extract(value, '$.login') FROM json_each(?1) WHERE true ON CONFLICT(id) DO UPDATE SET status = CASE WHEN accounts.status = 'gone' THEN 'pending' ELSE accounts.status END")
       .bind(rows),
-    db.prepare("INSERT INTO reports (account_id, category, install, net, reason, first_at, last_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.category'), ?2, ?3, json_extract(value, '$.reason'), ?4, ?4 FROM json_each(?1) WHERE true ON CONFLICT(account_id, category, install) DO UPDATE SET reason = excluded.reason, last_at = excluded.last_at")
+    // A repeated report keeps the operator it first came through; a row without one takes the repeat's.
+    db.prepare(`INSERT INTO reports (account_id, category, install, net, reason, first_at, last_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.category'), ?2, ?3, json_extract(value, '$.reason'), ?4, ?4 FROM json_each(?1) WHERE true ON CONFLICT(account_id, category, install) DO UPDATE SET reason = excluded.reason, last_at = excluded.last_at, net = CASE WHEN reports.net LIKE '${OPERATOR}%' THEN reports.net ELSE excluded.net END`)
       .bind(rows, install, net, now),
     touch(db, accepted.map(a => a.id)),
   ]);
@@ -194,8 +210,9 @@ export async function removeAccounts(db, accounts, { now, issue, by, final }) {
 }
 
 // An exempt account still marked ok is due at once, so it leaves the lists on the next pass.
+// An account checked before the relay kept Twitch's facts has none yet, and is due at once as well.
 export async function accountsToCheck(db, staleBefore, limit, exempt = []) {
-  const { results } = await db.prepare(`SELECT id, login, status FROM accounts WHERE status = 'pending' OR (status IN ('ok', 'gone') AND checked_at < ?1) OR (status = 'ok' AND id IN (SELECT value FROM json_each(?3))) ORDER BY status = 'pending' DESC, checked_at LIMIT ?2`)
+  const { results } = await db.prepare(`SELECT a.id AS id, a.login AS login, a.status AS status, f.created_at AS created, f.bare AS bare FROM accounts AS a LEFT JOIN facts AS f ON f.account_id = a.id WHERE a.status = 'pending' OR (a.status IN ('ok', 'gone') AND a.checked_at < ?1) OR (a.status = 'ok' AND a.id IN (SELECT value FROM json_each(?3))) OR (a.status = 'ok' AND f.account_id IS NULL) ORDER BY a.status = 'pending' DESC, f.account_id IS NULL DESC, a.checked_at LIMIT ?2`)
     .bind(staleBefore, limit, JSON.stringify(exempt)).all();
   return results;
 }
@@ -205,15 +222,55 @@ export function setChecked(db, rows, now) {
     .bind(JSON.stringify(rows), now);
 }
 
+// rows: {id, created, day, bare} of the accounts Twitch answered about.
+export function setFacts(db, rows) {
+  return db.prepare("INSERT INTO facts (account_id, created_at, day, bare) SELECT json_extract(value, '$.id'), json_extract(value, '$.created'), json_extract(value, '$.day'), json_extract(value, '$.bare') FROM json_each(?1) WHERE true ON CONFLICT(account_id) DO UPDATE SET created_at = excluded.created_at, day = excluded.day, bare = excluded.bare")
+    .bind(JSON.stringify(rows));
+}
+
 export async function readTouched(db, limit) {
   const { results } = await db.prepare("SELECT account_id, at FROM touched ORDER BY at LIMIT ?1").bind(limit).all();
   return results;
 }
 
-export async function desiredRows(db, ids) {
-  const { results } = await db.prepare(`SELECT r.category AS category, r.account_id AS id, a.login AS login, a.removed_at AS removed_at, COUNT(DISTINCT r.net) AS nets, EXISTS (SELECT 1 FROM external AS e WHERE e.login = a.login AND e.category = r.category) AS listed, EXISTS (SELECT 1 FROM external AS x WHERE x.login = a.login AND x.category = 'exempt') AS exempt, MIN(r.first_at) AS first_at, MAX(r.last_at) AS last_at, GROUP_CONCAT(DISTINCT r.reason) AS reasons FROM reports AS r JOIN accounts AS a ON a.id = r.account_id WHERE a.status = 'ok' AND r.account_id IN (${IDS}) GROUP BY r.category, r.account_id`)
-    .bind(JSON.stringify(ids)).all();
-  return results.map(withWitness);
+// The reported accounts as they stand, before anything is asked of them: nets counts the network operators among
+// the installations known since establishedBefore, and created, day and bare are Twitch's facts (null: none yet).
+function desiredRows(db, ids, establishedBefore) {
+  return db.prepare(`SELECT r.category AS category, r.account_id AS id, a.login AS login, a.removed_at AS removed_at, COUNT(DISTINCT CASE WHEN i.first_at <= ?2 AND r.net LIKE '${OPERATOR}%' THEN r.net END) AS nets, f.created_at AS created, f.day AS day, f.bare AS bare, EXISTS (SELECT 1 FROM external AS e WHERE e.login = a.login AND e.category = r.category) AS listed, EXISTS (SELECT 1 FROM external AS x WHERE x.login = a.login AND x.category = 'exempt') AS exempt, MIN(r.first_at) AS first_at, MAX(r.last_at) AS last_at, GROUP_CONCAT(DISTINCT r.reason) AS reasons FROM reports AS r JOIN accounts AS a ON a.id = r.account_id LEFT JOIN installs AS i ON i.install = r.install LEFT JOIN facts AS f ON f.account_id = a.id WHERE a.status = 'ok' AND r.account_id IN (${IDS}) GROUP BY r.category, r.account_id`)
+    .bind(JSON.stringify(ids), establishedBefore);
+}
+
+// Per list and creation day of these accounts: how many reported accounts with an untouched profile share it.
+// A known bot day needs no such count, and could be thousands of accounts long.
+function clusterCounts(db, ids, { clustered, knownDays }) {
+  return db.prepare(`SELECT r.category AS category, f.day AS day, COUNT(DISTINCT f.account_id) AS n FROM facts AS f JOIN accounts AS a ON a.id = f.account_id JOIN reports AS r ON r.account_id = f.account_id WHERE f.bare = 1 AND a.status = 'ok' AND r.category IN (SELECT value FROM json_each(?2)) AND f.day IN (SELECT DISTINCT day FROM facts WHERE account_id IN (${IDS}) AND day <> '' AND day NOT IN (SELECT value FROM json_each(?3))) GROUP BY r.category, f.day`)
+    .bind(JSON.stringify(ids), JSON.stringify(clustered), JSON.stringify(knownDays));
+}
+
+// Everything one diff reads, in one round trip: {rows, previous, states, clusters}.
+export async function diffInputs(db, ids, establishedBefore, evidence) {
+  const json = JSON.stringify(ids);
+  const [rows, previous, states, clusters] = await db.batch([
+    desiredRows(db, ids, establishedBefore),
+    db.prepare(`SELECT category, account_id AS id, login, reports, first_at, last_at, reasons FROM published WHERE account_id IN (${IDS})`).bind(json),
+    db.prepare(`SELECT id, status, removed_at FROM accounts WHERE id IN (${IDS})`).bind(json),
+    clusterCounts(db, ids, evidence),
+  ]);
+  return {
+    rows: rows.results,
+    previous: previous.results,
+    states: new Map(states.results.map(r => [r.id, r])),
+    clusters: new Map(clusters.results.map(r => [r.category + ":" + r.day, r.n])),
+  };
+}
+
+// An account that tips its creation day over or under the line changes what the others of that day are worth:
+// the ones the day now vouches for and that are not listed, and the listed ones of a day that no longer does.
+// Only those, so a day's size never multiplies the work of one report.
+export async function dayMates(db, ids, { clustered, knownDays, sameDay }) {
+  const { results } = await db.prepare(`WITH days AS (SELECT DISTINCT day FROM facts WHERE account_id IN (${IDS}) AND day <> '' AND day NOT IN (SELECT value FROM json_each(?3))), counted AS (SELECT c.value AS category, d.day AS day, (SELECT COUNT(DISTINCT f.account_id) FROM facts AS f JOIN accounts AS a ON a.id = f.account_id JOIN reports AS r ON r.account_id = f.account_id WHERE f.day = d.day AND f.bare = 1 AND a.status = 'ok' AND r.category = c.value) AS n FROM days AS d JOIN json_each(?2) AS c) SELECT DISTINCT f.account_id AS id FROM counted AS k JOIN facts AS f ON f.day = k.day JOIN accounts AS o ON o.id = f.account_id WHERE (k.n >= ?4 AND f.bare = 1 AND o.status = 'ok' AND o.removed_at IS NULL AND EXISTS (SELECT 1 FROM reports AS r WHERE r.account_id = f.account_id AND r.category = k.category) AND NOT EXISTS (SELECT 1 FROM published AS p WHERE p.category = k.category AND p.account_id = f.account_id)) OR (k.n < ?4 AND EXISTS (SELECT 1 FROM published AS p WHERE p.category = k.category AND p.account_id = f.account_id)) LIMIT 300`)
+    .bind(JSON.stringify(ids), JSON.stringify(clustered), JSON.stringify(knownDays), sameDay).all();
+  return results.map(r => r.id);
 }
 
 // One external list file replaces its rows; accounts whose login arrives or leaves are diffed again.
@@ -236,11 +293,6 @@ export async function publishedRows(db, ids) {
   const stmt = db.prepare(sql);
   const { results } = await (ids ? stmt.bind(JSON.stringify(ids)) : stmt).all();
   return results;
-}
-
-export async function accountStates(db, ids) {
-  const { results } = await db.prepare(`SELECT id, status, removed_at FROM accounts WHERE id IN (${IDS})`).bind(JSON.stringify(ids)).all();
-  return new Map(results.map(r => [r.id, r]));
 }
 
 // Writes one diff: the published table, the events and the touched rows it consumed.
@@ -270,12 +322,15 @@ export async function recentRemovals(db, since) {
 }
 
 // Hourly: expire old reports, trim the change log and forget what nothing points at any more.
-export async function prune(db, now, meta, { keepDays, changesDays, uploadDays }) {
+export async function prune(db, now, meta, { keepDays, changesDays, uploadDays, installDays }) {
   const keepFrom = now - keepDays * 86400;
   const changesFrom = now - changesDays * 86400;
   const last = await db.prepare("SELECT MAX(version) AS v FROM events WHERE at < ?1").bind(changesFrom).first();
   const since = Math.max(meta.changes_since, Number(last?.v ?? 0));
   await db.batch([
+    // What an installation reported while it was new counts from the hour it has been known long enough.
+    db.prepare("INSERT INTO touched (account_id, at) SELECT DISTINCT r.account_id, ?3 FROM reports AS r JOIN installs AS i ON i.install = r.install WHERE i.first_at > ?1 AND i.first_at <= ?2 ON CONFLICT(account_id) DO UPDATE SET at = excluded.at")
+      .bind(meta.prune_at - installDays * 86400, now - installDays * 86400, Date.now()),
     db.prepare("INSERT INTO touched (account_id, at) SELECT DISTINCT account_id, ?2 FROM reports WHERE last_at < ?1 ON CONFLICT(account_id) DO UPDATE SET at = excluded.at").bind(keepFrom, Date.now()),
     db.prepare("DELETE FROM reports WHERE last_at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM events WHERE at < ?1").bind(changesFrom),
@@ -284,6 +339,8 @@ export async function prune(db, now, meta, { keepDays, changesDays, uploadDays }
     db.prepare("DELETE FROM hits WHERE at < ?1").bind(now - 7200),
     db.prepare("DELETE FROM uploads WHERE at < ?1").bind(now - uploadDays * 86400),
     db.prepare("DELETE FROM accounts WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM published WHERE published.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM touched WHERE touched.account_id = accounts.id)"),
+    db.prepare("DELETE FROM facts WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = facts.account_id)"),
+    db.prepare("DELETE FROM installs WHERE first_at < ?1 AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.install = installs.install)").bind(keepFrom),
     writeMeta(db, { changes_since: since, prune_at: now }),
   ]);
   return since;

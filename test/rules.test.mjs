@@ -4,6 +4,7 @@ import {
   parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual, verdictOf,
   isPublishable, diff, whyGoneOf, buildFiles, compareIds, normaliseLogin, LIMITS,
   parseExternalList, nextExternal, withWitness, EXTERNAL_LISTS, EXTERNAL_REASON, EXEMPT_IDS,
+  factsOf, onKnownDay, isSupported, operatorOf, EVIDENCE,
 } from "../src/rules.js";
 
 const INSTALL = "3f2b8c1e-9d4a-4b7e-8a1c-2e5f6a7b8c9d";
@@ -259,6 +260,68 @@ test("the second witness adds one reporter, never for an exempt or removed accou
   assert.equal(withWitness({ ...row, listed: 1, exempt: 0, reasons: null }).reasons, EXTERNAL_REASON);
 });
 
+test("reporters without an established operator are one voice, and none beside an established one", () => {
+  const row = { category: "spam", id: "1", login: "a", removed_at: null, reasons: "keyword", listed: 0, exempt: 0 };
+  assert.equal(withWitness({ ...row, nets: 0 }).reports, 1);
+  assert.equal(withWitness({ ...row, nets: 1 }).reports, 1);
+  assert.equal(withWitness({ ...row, nets: 3 }).reports, 3);
+  assert.equal(withWitness({ ...row, nets: 0, listed: 1 }).reports, 2);
+  assert.deepEqual(Object.keys(withWitness({ ...row, nets: 1, created: 5, day: "2024-05-05", bare: 1 })).sort(),
+    ["category", "id", "login", "reasons", "removed_at", "reports"], "Twitch's facts stay with the relay");
+});
+
+test("a network operator is an AS number, or nobody", () => {
+  assert.equal(operatorOf(3320), "as3320");
+  for (const none of [0, -1, 1.5, "3320", null, undefined, NaN]) assert.equal(operatorOf(none), null, String(none));
+});
+
+const DEFAULT_PICTURE = "https://static-cdn.jtvnw.net/user-default-pictures-uv/13e5fa74-defa-11e9-809c-784f43822e80-profile_image-300x300.png";
+const OWN_PICTURE = "https://static-cdn.jtvnw.net/jtv_user_pictures/8a6381c7-profile_image-300x300.png";
+
+test("what the relay keeps of an account: when it was made and whether its profile was ever touched", () => {
+  const bot = { created_at: "2024-05-05T12:00:00Z", description: "", profile_image_url: DEFAULT_PICTURE };
+  assert.deepEqual(factsOf(bot), { created: 1714910400, day: "2024-05-05", bare: 1 });
+  assert.equal(factsOf({ ...bot, description: " \n" }).bare, 1);
+  assert.equal(factsOf({ ...bot, description: "hi" }).bare, 0);
+  assert.equal(factsOf({ ...bot, profile_image_url: OWN_PICTURE }).bare, 0);
+  assert.equal(factsOf({ ...bot, profile_image_url: "" }).bare, 0, "no picture named is not the default picture");
+  assert.equal(factsOf({ ...bot, created_at: "2024-05-05T23:59:59Z" }).day, "2024-05-05");
+  for (const undated of [{ ...bot, created_at: "" }, { ...bot, created_at: "soon" }, { ...bot, created_at: 5 }, {}, null, undefined])
+    assert.deepEqual([factsOf(undated).created, factsOf(undated).day], [0, ""], JSON.stringify(undated));
+});
+
+test("a known bot day counts wherever on earth it was that day", () => {
+  const at = text => Date.parse(text) / 1000;
+  assert.deepEqual(EVIDENCE.knownDays, ["2024-05-05"]);
+  assert.ok(onKnownDay(at("2024-05-05T00:00:00Z")));
+  assert.ok(onKnownDay(at("2024-05-04T10:00:00Z")), "UTC+14");
+  assert.ok(!onKnownDay(at("2024-05-04T09:59:59Z")));
+  assert.ok(onKnownDay(at("2024-05-06T11:59:59Z")), "UTC-12");
+  assert.ok(!onKnownDay(at("2024-05-06T12:00:00Z")));
+  assert.ok(!onKnownDay(0));
+});
+
+test("Twitch has to support a lurk bot or bot wave report, spam is taken at its word", () => {
+  const at = text => Date.parse(text) / 1000;
+  const first = at("2026-12-01T00:00:00Z");
+  const known = { created: at("2024-05-05T12:00:00Z"), bare: 1 };
+  const other = { created: at("2023-03-03T12:00:00Z"), bare: 1 };
+  const young = { created: first - 30 * 86400, bare: 1 };
+  for (const facts of [known, other, { created: 0, bare: 0 }, null, undefined]) assert.ok(isSupported("spam", facts, 0, first));
+  for (const category of ["lurkbot", "botwave"]) {
+    assert.ok(isSupported(category, known, 0, first), category);
+    assert.ok(!isSupported(category, { ...known, bare: 0 }, 99, first), category + ": a profile somebody filled in");
+    assert.ok(!isSupported(category, { created: 0, bare: 1 }, 99, first), category + ": no date from Twitch");
+    assert.ok(!isSupported(category, null, 99, first), category + ": not asked yet");
+    assert.ok(!isSupported(category, other, EVIDENCE.sameDay - 1, first), category);
+    assert.ok(isSupported(category, other, EVIDENCE.sameDay, first), category);
+  }
+  assert.ok(isSupported("botwave", young, 0, first));
+  assert.ok(!isSupported("botwave", { ...young, created: young.created - 1 }, 0, first));
+  assert.ok(!isSupported("botwave", { ...young, bare: 0 }, 0, first));
+  assert.ok(!isSupported("lurkbot", young, 0, first), "new alone makes no lurk bot");
+});
+
 test("the branch names the second witness only when there is one", () => {
   const args = { version: 1, now: 1791460800, changesSince: 0, repo: "aaskjer/TwitchSentry", form: "f.yml", published: [], events: [], removals: [] };
   const without = buildFiles(args);
@@ -272,6 +335,9 @@ test("the branch names the second witness only when there is one", () => {
   assert.match(withIt["README.md"], /`whitelisted_bots\.txt`, `greylisted_bots\.txt` or `unban_list` is never confirmed/);
   assert.match(withIt["README.md"], /2 independent sources\*\* reported \(each a channel, or the second witness below\)\./);
   assert.match(withIt["README.md"], /\| Spam Scoring: a decisive hit .* or a bot wave of new accounts/);
+  assert.match(without["README.md"], /## What a report has to show/);
+  assert.match(without["README.md"], /a known bot day \(2024-05-05\), at least 3 reported accounts made the same day, or for `botwaves` an\s+account at most 30 days old/);
+  assert.match(without["README.md"], /once the relay has known it for 7 days/);
   assert.ok(withIt["README.md"].endsWith("\n") && !withIt["README.md"].endsWith("\n\n\n"));
 });
 
