@@ -174,8 +174,33 @@ async function remove(env, request) {
   }
 
   const accounts = [...found.values()];
-  const listed = await store.listedIds(db, accounts.map(a => a.id));
-  if (accounts.length) await store.removeAccounts(db, accounts, { now, issue: parsed.issue, by: parsed.by });
+  const { listed, reported } = accounts.length ? await store.removalState(db, accounts.map(a => a.id)) : { listed: new Set(), reported: new Set() };
+  // Still to do for an account: off a list, its reports dropped, or its first entry in removed.json. One taken off
+  // earlier with nothing reported since has none of that left.
+  // In the order the ticket names them, so the ones that come off are its first.
+  const place = new Map(parsed.logins.map((name, i) => [name, i]));
+  for (const [login, id] of renamed) if (!place.has(id)) place.set(id, place.get(login));
+  const placeOf = a => Math.min(place.get(a.login) ?? LIMITS.maxNames, place.get(a.id) ?? LIMITS.maxNames);
+  const due = accounts.filter(a => listed.has(a.id) || reported.has(a.id) || a.removed_at == null)
+    .sort((a, b) => placeOf(a) - placeOf(b));
+  const already = accounts.filter(a => !due.includes(a));
+
+  // Without a maintainer's look only so many come off a day, per requester and in all; the rest of the ticket waits.
+  let take = due;
+  let waiting = [];
+  if (!parsed.confirmed && due.length) {
+    // Spent first and handed back after, so two tickets at once never share the same room.
+    const keys = ["rm:" + (parsed.by || "?").toLowerCase(), "rm:all"];
+    const [byRequester, inAll] = await store.spendDays(db, keys, now, due.length);
+    const over = Math.max(0, byRequester - LIMITS.removalsPerRequesterPerDay, inAll - LIMITS.removalsPerDay);
+    const room = Math.max(0, due.length - over);
+    if (room < due.length) await store.spendDays(db, keys, now, room - due.length);
+    take = due.slice(0, room);
+    waiting = due.slice(room);
+  }
+  // A confirmation also makes final what the same ticket took off before.
+  const acted = parsed.confirmed ? accounts : take;
+  if (acted.length) await store.removeAccounts(db, acted, { now, issue: parsed.issue, by: parsed.by, final: parsed.confirmed });
 
   const matched = new Set();
   for (const a of accounts) {
@@ -185,11 +210,16 @@ async function remove(env, request) {
   for (const [login, id] of renamed) if (found.has(id)) matched.add(login);
   const unlisted = [...new Set([...parsed.ids, ...parsed.logins])].filter(n => !matched.has(n));
 
-  const result = accounts.length ? await publish(env, { now, waitForLock: 5 }) : { ok: true, committed: false };
+  const result = acted.length ? await publish(env, { now, waitForLock: 5 }) : { ok: true, committed: false };
+  const named = list => list.map(a => ({ id: a.id, login: a.login }));
   return reply(200, {
     ok: true,
-    removed: accounts.filter(a => listed.has(a.id)).map(a => ({ id: a.id, login: a.login })),
-    cleared: accounts.filter(a => !listed.has(a.id)).map(a => ({ id: a.id, login: a.login })),
+    removed: named(take.filter(a => listed.has(a.id))),
+    cleared: named(take.filter(a => !listed.has(a.id))),
+    waiting: named(waiting),
+    already: named(already),
+    final: parsed.confirmed,
+    limit: { perRequester: LIMITS.removalsPerRequesterPerDay, perDay: LIMITS.removalsPerDay },
     unlisted,
     unreadable: parsed.unreadable,
     version: result.version ?? null,

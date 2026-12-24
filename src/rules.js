@@ -13,9 +13,12 @@ export const LIMITS = {
   installItemsPerHour: 2000,
   publishFrom: 1,
   banFrom: 2,
-  // A removal is a mistake undone: the installs that reported it are ignored for that account from then on,
-  // and it needs this many fresh, independent reporters to return.
+  // A removal is a mistake undone: the account needs this many independent reporters to return, and once a
+  // maintainer confirmed it, the installs that reported it are ignored for that account from then on.
   afterRemoval: 3,
+  // What comes off without a maintainer's look, a UTC day: per requester and in all. The rest of a ticket waits.
+  removalsPerRequesterPerDay: 10,
+  removalsPerDay: 50,
   keepDays: 365,
   changesDays: 7,
   recheckDays: 7,
@@ -150,7 +153,8 @@ export function parseRemoval(body) {
   }
   const issue = Number.isInteger(body.issue) && body.issue > 0 ? body.issue : null;
   const by = typeof body.by === "string" && GITHUB_LOGIN_RE.test(body.by) ? body.by : null;
-  return { ids: [...ids], logins: [...logins], unreadable, issue, by };
+  // Only the literal true: the workflow sends it for a ticket a maintainer labelled.
+  return { ids: [...ids], logins: [...logins], unreadable, issue, by, confirmed: body.confirmed === true };
 }
 
 function expandIPv6(ip) {
@@ -391,9 +395,10 @@ dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publi
 
 ## Was an account listed by mistake?
 
-[Request its removal](${removal}). It comes off the list as soon as the request is read, every TwitchSentry
-installation that banned it through this list lifts that ban, and the installations that reported it are
-not counted for it again.
+[Request its removal](${removal}). It comes off the list as soon as the request is read, and every TwitchSentry
+installation that banned it through this list lifts that ban. A request takes ${LIMITS.removalsPerRequesterPerDay} accounts a day
+off this way; what it names beyond that waits until a maintainer has read it. Once a maintainer confirmed a
+removal, the installations that reported the account are not counted for it again.
 
 ## Reading the lists
 

@@ -11,7 +11,7 @@ the GitHub and Twitch keys live only in this Worker's secrets.
 |---|---|---|
 | `POST /v1/report` | installations | `{install, version, reports: [{category, id, login, reason}]}`, up to 50 |
 | `POST /v1/retract` | installations | `{install, version, retract: [{id, category?}]}`: an action the streamer undid |
-| `POST /v1/remove` | the removal workflow | `{names, issue, by}` with `Authorization: Bearer <REMOVAL_KEY>`; written to the branch before it answers |
+| `POST /v1/remove` | the removal workflow | `{names, issue, by, confirmed}` with `Authorization: Bearer <REMOVAL_KEY>`; written to the branch before it answers with `removed`, `cleared`, `waiting`, `already` and `unlisted` |
 | `POST /v1/ticket` | settings windows | `{install, version, kind, area, title, detail, setup?, log?}`: a bug or an idea from somebody without a GitHub account, filed as an issue |
 | `POST /v1/translation` | settings windows | `{install, version, target, language, languageName?, texts: [{english, current?, suggestion}], why?}`: translation fixes from somebody without a GitHub account, filed as a share ticket |
 | `GET /v1/health` | anyone | version, last commit, counts, which secrets are set, the second witness's files and errors |
@@ -65,7 +65,11 @@ with the label `via relay`. It answers `{ok, number, url}`.
   read every 30 minutes through the GitHub API, then one changed file per pass.
 - Partners, affiliates and staff (as Twitch reports them), well-known service bots and the maintainer's test account are never listed.
   Accounts are checked again weekly, so renames follow and deleted accounts leave.
-- **A removal is final for its reporters.** The installations that reported a removed account are never counted
-  for it again, and it needs three fresh networks to return.
+- **A removal needs three networks to undo.** A removed account returns only with three independent reporters.
+  A requester takes 10 accounts a day off and all requesters together 50 (`removalsPerRequesterPerDay`,
+  `removalsPerDay`), the first a ticket names; the rest is answered as `waiting` and its ticket stays open.
+- **A maintainer's confirmation is final for the reporters.** The label `botlist: confirmed` on the ticket sends
+  `confirmed: true`: everything the ticket names comes off, uncounted, and the installations that reported those
+  accounts, before this removal or an earlier one, are never counted for them again.
 - Reports expire after a year; `changes.json` keeps a week.
 - Limits per hour: 120 requests and 3000 items per network, 2000 items per installation.

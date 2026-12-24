@@ -24,6 +24,9 @@ test("a ticket is read into plain text", () => {
   assert.equal(t.detail, "one\ntwo\n\n\nthree", "line ends unified, what cannot be seen removed, a gap never longer than two empty lines");
   assert.deepEqual([t.kind, t.area, t.log, t.setup, t.version], ["bug", "Permit", "a line", "- setup", "v4.2.0"]);
   assert.equal(parseTicket({ ...base, install: INSTALL.toUpperCase() }).install, INSTALL, "an installation is one whatever case its id comes in");
+  const hidden = [0xe0049, 0xe0067, 0x61c, 0x180e, 0x3164, 0x115f, 0xffa0].map(code => String.fromCodePoint(code)).join("");
+  assert.equal(parseTicket({ ...base, detail: "one" + hidden + " two " + String.fromCodePoint(0x1f600) }).detail, "one two " + String.fromCodePoint(0x1f600),
+    "tag characters and the letters that show as nothing go too, an emoji stays");
 });
 
 test("the installation's id counts its tickets and never reaches the issue", () => {
@@ -129,6 +132,11 @@ test("what a translation needs is asked for, and its size is bounded", () => {
   assert.match(one({ english: "Save", suggestion: "Spei\u200bchern" }), /invisible character/);
   assert.match(one({ english: "Save\u0007", suggestion: "x" }), /english holds an invisible/);
   assert.equal(one({ english: "Save", suggestion: "Spei\tchern" }), undefined, "a tab is fine");
+  // Built from their numbers, so no editor can drop them from this file: a tag character, the Arabic letter mark, the
+  // Mongolian vowel separator and the Hangul filler.
+  for (const code of [0xe0067, 0xe0001, 0x61c, 0x180e, 0x3164, 0x206a])
+    assert.match(one({ english: "Save", suggestion: "Spei" + String.fromCodePoint(code) + "chern" }), /suggestion holds an invisible/, code.toString(16));
+  assert.equal(one({ english: "Save", suggestion: "Speichern " + String.fromCodePoint(0x1f600) }), undefined, "an emoji above U+FFFF is a character like any other");
   assert.match(parseTranslation({ ...translation, why: "x".repeat(TICKET_LIMITS.why + 1) }).error, /why is too long/);
   const many = Array.from({ length: 40 }, (_, i) => ({ english: "e".repeat(1990) + i, suggestion: "s".repeat(1990) + i }));
   assert.match(parseTranslation({ ...translation, texts: many }).error, /send the texts in two/);
