@@ -115,6 +115,23 @@ class Handling(unittest.TestCase):
         self.assertEqual(gh.calls, [["gh", "issue", "comment"], ["gh", "issue", "close"]])
         self.assertIn("`bot_a`", gh.texts[0])
 
+    def test_a_ticket_the_relay_files_is_read_like_the_form_and_counts_for_one_requester(self):
+        # Relay/test/tickets.test.mjs holds the relay to writing exactly this file.
+        path = os.path.join(FormMatchesTheScript.ROOT, "Relay", "test", "fixtures", "removal-ticket.md")
+        if not os.path.exists(path):
+            self.skipTest("the relay's source is not in this checkout")
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+        event = ticket("", labels=("botlist: removal", "via relay"), login="TicketRelay")
+        event["issue"]["body"] = body
+        result = {"ok": True, "removed": [{"id": "1", "login": "some_account"}], "waiting": [{"id": "2", "login": "other_one"}],
+                  "limit": {"perRequester": 10, "perDay": 50}, "final": False, "committed": True}
+        code, gh, asked = self.run_ticket(event, result=result)
+        self.assertEqual(code, 0)
+        self.assertEqual(asked, [(["some_account", "other_one"], 7, "TicketRelay", "secret")])
+        self.assertIn("Requests sent without a GitHub account count as one requester together.", gh.texts[0])
+        self.assertNotIn("count as one requester", r.answer(result, []))
+
     def test_a_ticket_with_accounts_still_waiting_stays_open(self):
         result = {"ok": True, "removed": [{"id": "1", "login": "bot_a"}], "waiting": [{"id": "2", "login": "bot_b"}],
                   "limit": {"perRequester": 10, "perDay": 50}, "final": False, "committed": True}

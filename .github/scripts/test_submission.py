@@ -7,6 +7,7 @@ under it, "_No response_" for an empty one - and the workflow's calls to git and
 rather than made, so nothing touches GitHub.
 """
 
+import io
 import json
 import os
 import re
@@ -671,6 +672,135 @@ class Languages(unittest.TestCase):
         r = s.build("language", ticket("language", language_pairs(name="Deutsch", code="de", translates="Chat messages")), root)
         self.assertFalse(r.document["isNewLanguage"])
         self.assertIn("existing chat language", r.summary)
+
+
+class TicketsTheRelayFiles(unittest.TestCase):
+    """Relay/test/tickets.test.mjs holds the relay to writing exactly these files; here they are read as tickets."""
+
+    def issue(self, kind, name, labels=None):
+        path = os.path.join(REPO_ROOT, "Relay", "test", "fixtures", name)
+        if not os.path.exists(path):
+            self.skipTest("the relay's source is not in this checkout")
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+        return {"number": 42, "state": "open", "body": body, "user": {"login": "ts-tickets"}, "created_at": "2026-12-24T12:00:00Z",
+                "title": "", "labels": [{"name": n} for n in (labels if labels is not None else [LABEL[kind], s.VIA_RELAY])]}
+
+    def test_spam_wording_is_read_out_of_its_code_blocks(self):
+        root = workspace({"schema": 1, "version": 2, "lists": {"spamDomains": ["smmgen"]}, "retracted": {}})
+        r = s.build("spam", self.issue("spam", "spam-ticket.md"), root)
+        self.assertEqual(r.problems, [])
+        self.assertEqual(r.document["entries"], {"spamDomains": ["newsite"], "handoffPhrases": ["add me on discord"]})
+        self.assertEqual(r.document["context"], "Came with a raid. @someone ``` x")
+        self.assertEqual(r.document["twitchSentry"], "v4.2.0")
+
+    def test_the_code_blocks_come_off_only_for_a_ticket_the_relay_filed(self):
+        # The same text typed into the form by somebody with an account is that account's own wording.
+        r = s.build("spam", self.issue("spam", "spam-ticket.md", labels=[LABEL["spam"]]), workspace())
+        self.assertTrue(any("not written as `list: entry`" in p for p in r.problems), r.problems)
+
+    def test_a_profile_keeps_its_name_its_purpose_and_its_escaped_text(self):
+        r = s.build("profile", self.issue("profile", "profile-ticket.md"), workspace())
+        self.assertEqual(r.problems, [])
+        self.assertEqual((r.document["name"], r.document["purpose"]), ("Small chat, strict links", "For small English chats.\n@someone"))
+        self.assertEqual(r.document["twitchSentry"], "v4.2.0")
+        self.assertEqual(r.document["settings"]["linkWarnMessage"], "@{user} bitte keine Links, \u00e4hm ``` @someone")
+        self.assertEqual(r.document["settings"]["spamScoreThreshold"], 1.5)
+        self.assertEqual(r.path, "42.json")
+
+    def test_a_language_file_is_fetched_from_the_relay_for_this_ticket(self):
+        root = workspace(en=sample_language_file(count=25, prefix="Word"))
+        with mock.patch.object(s, "fetch_relay_upload", return_value=json.dumps(sample_language_file()).encode("utf-8")) as fetch, \
+                mock.patch.object(s, "fetch_attachment") as attachment:
+            r = s.build("language", self.issue("language", "language-ticket.md"), root)
+        self.assertEqual(r.problems, [])
+        fetch.assert_called_once_with("0123456789abcdef0123456789abcdef", 42)
+        attachment.assert_not_called()
+        self.assertEqual((r.document["languageCode"], r.document["languageName"]), ("nl", "Nederlands"))
+        self.assertEqual(r.document["credit"], "Anouk & dutchyray @someone")
+        self.assertEqual(r.document["file"]["__by"], "Anouk & dutchyray @someone")
+        self.assertEqual(r.path, "languages/nl.json")
+        self.assertIn("25 of 25 texts", r.summary)
+
+    def test_the_relay_s_address_means_nothing_in_a_ticket_somebody_else_opened(self):
+        root = workspace(en=sample_language_file(count=25, prefix="Word"))
+        with mock.patch.object(s, "fetch_relay_upload") as fetch:
+            r = s.build("language", self.issue("language", "language-ticket.md", labels=[LABEL["language"]]), root)
+        fetch.assert_not_called()
+        self.assertTrue(r.problems)
+
+    def test_only_the_relay_s_own_address_is_fetched_with_the_key(self):
+        root = workspace(en=sample_language_file(count=25, prefix="Word"))
+        for address in ("https://botlist.twitchsentry.workers.dev.evil.example/v1/upload/0123456789abcdef0123456789abcdef",
+                        "https://evil.example/v1/upload/0123456789abcdef0123456789abcdef",
+                        "http://botlist.twitchsentry.workers.dev/v1/upload/0123456789abcdef0123456789abcdef",
+                        "https://botlist.twitchsentry.workers.dev/v1/upload/0123456789abcdef0123456789abcdef/../../v1/health",
+                        "https://botlist.twitchsentry.workers.dev/v1/upload/0123456789ABCDEF0123456789abcdef"):
+            issue = self.issue("language", "language-ticket.md")
+            issue["body"] = issue["body"].replace(
+                "https://botlist.twitchsentry.workers.dev/v1/upload/0123456789abcdef0123456789abcdef", address)
+            with mock.patch.object(s, "fetch_relay_upload") as fetch, mock.patch.object(s, "fetch_attachment") as attachment:
+                r = s.build("language", issue, root)
+            fetch.assert_not_called()
+            attachment.assert_not_called()
+            self.assertTrue(r.problems, address)
+
+    def test_the_key_goes_to_the_relay_with_the_ticket_s_number_and_follows_no_redirect(self):
+        seen = {}
+
+        class Opener:
+            def open(self, request, timeout=None):
+                seen["url"], seen["auth"] = request.full_url, request.get_header("Authorization")
+                return mock.MagicMock(__enter__=lambda self_: mock.Mock(read=lambda: b"{}"), __exit__=lambda *a: False)
+
+        def build_opener(*handlers):
+            seen["handlers"] = handlers
+            return Opener()
+
+        with mock.patch.dict(os.environ, {"RELAY_UPLOAD_KEY": " the-key\n"}), \
+                mock.patch.object(s.urllib.request, "build_opener", build_opener):
+            self.assertEqual(s.fetch_relay_upload("0123456789abcdef0123456789abcdef", 42), b"{}")
+        self.assertEqual(seen["url"], "https://botlist.twitchsentry.workers.dev/v1/upload/0123456789abcdef0123456789abcdef?issue=42")
+        self.assertEqual(seen["auth"], "Bearer the-key")
+        handler = seen["handlers"][0]()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://evil.example/"))
+        with mock.patch.dict(os.environ, {"RELAY_UPLOAD_KEY": ""}):
+            self.assertRaises(LookupError, s.fetch_relay_upload, "0123456789abcdef0123456789abcdef", 42)
+
+    def test_a_file_the_relay_no_longer_keeps_is_said_so(self):
+        root = workspace(en=sample_language_file(count=25, prefix="Word"))
+        gone = urllib.error.HTTPError("https://x", 404, "Not Found", {}, io.BytesIO())
+        refused = urllib.error.HTTPError("https://x", 401, "no", {}, io.BytesIO())
+        self.addCleanup(gone.close)
+        self.addCleanup(refused.close)
+        for error, wording in ((gone, "no longer kept"), (LookupError("no key"), "has no key yet"),
+                               (refused, "HTTP 401"),
+                               (urllib.error.URLError("down"), "could not be read back")):
+            with mock.patch.object(s, "fetch_relay_upload", side_effect=error):
+                r = s.build("language", self.issue("language", "language-ticket.md"), root)
+            self.assertTrue(any(wording in p for p in r.problems), (wording, r.problems))
+            self.assertIsNone(r.document)
+        self.assertIn("cannot be edited by whoever sent it", s.problems_comment(r, True))
+        self.assertIn("Edit the ticket to put it right", s.problems_comment(r))
+
+    def test_a_language_without_a_credit_names_nobody(self):
+        root = workspace(en=sample_language_file(count=25, prefix="Word"))
+        issue = self.issue("language", "language-ticket.md")
+        issue["body"] = issue["body"].replace("```text\nAnouk & dutchyray @someone\n```", "_No response_")
+        with mock.patch.object(s, "fetch_relay_upload", return_value=json.dumps(sample_language_file()).encode("utf-8")):
+            r = s.build("language", issue, root)
+        self.assertTrue(any("nobody to credit" in p for p in r.problems), r.problems)
+
+    def test_the_relay_ticks_the_sentence_the_form_has_its_sender_tick(self):
+        path = os.path.join(REPO_ROOT, "Relay", "src", "tickets.js")
+        if not os.path.exists(path):
+            self.skipTest("the relay's source is not in this checkout")
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        for kind in ("spam", "profile", "language"):
+            statement = re.search(r'^  %s: "([^"]+)",$' % kind, source, re.M).group(1)
+            with open(TEMPLATES[kind], encoding="utf-8") as f:
+                self.assertIn("- label: %s\n" % statement, f.read().replace("\r\n", "\n"), kind)
 
 
 class AwkwardCharacters(unittest.TestCase):
