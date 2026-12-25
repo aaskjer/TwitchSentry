@@ -862,17 +862,27 @@ LOOKED_AROUND = ["git fetch origin", "git ls-tree -r", "gh pr list"]
 class WorkflowHarness(unittest.TestCase):
     """Runs main() on an event, with every call to git and gh recorded instead of made."""
 
-    def run_event(self, event, answers, root=None):
+    def run_event(self, event, answers, root=None, name=None):
+        """answers is a list for a Recorder, or anything else that stands in for subprocess itself."""
         root = root or workspace()
         handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False)
         with handle:
             json.dump(event, handle)
-        recorder = Recorder(answers)
-        env = {"GITHUB_EVENT_PATH": handle.name, "GITHUB_REPOSITORY": "aaskjer/TwitchSentry", "GITHUB_WORKSPACE": root}
+        recorder = Recorder(answers) if isinstance(answers, list) else answers
+        # What the run tells the workflow's later jobs.
+        self.outputs = handle.name + ".outputs"
+        env = {"GITHUB_EVENT_PATH": handle.name, "GITHUB_REPOSITORY": "aaskjer/TwitchSentry", "GITHUB_WORKSPACE": root,
+               "GITHUB_OUTPUT": self.outputs, "GITHUB_EVENT_NAME": name or ("issues" if "issue" in event else "pull_request_target")}
         with mock.patch.dict(os.environ, env), mock.patch.object(s, "run", recorder), \
-                mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                mock.patch.object(s.time, "sleep"), mock.patch("sys.stdout"), mock.patch("sys.stderr"):
             code = s.main()
         return code, recorder, root
+
+    def told_the_workflow(self):
+        if not os.path.exists(self.outputs):
+            return ""
+        with open(self.outputs, encoding="utf-8") as f:
+            return f.read()
 
     def run_main(self, issue, answers, root=None):
         return self.run_event({"issue": issue, "repository": {"default_branch": "main"}}, answers, root)
@@ -923,20 +933,22 @@ class TheWorkflowRun(WorkflowHarness):
             ("gh pr create", (0, "https://github.com/aaskjer/TwitchSentry/pull/8\n")),
         ], workspace(en={"Save": "Save"}))
         # The look around finds no branch at all here: nothing has been put forward yet, so there is no tree to list.
-        self.assertEqual(rec.commands(), ["git fetch origin", "gh pr list",
+        self.assertEqual(rec.commands(), ["git fetch origin", "gh pr list", "gh issue list",
             "git fetch origin", "git -c user.name=github-actions[bot]", "git push origin",
             "git fetch origin", "git show origin/submissions:README.md", "git worktree add", "git add --all",
             "git -c user.name=github-actions[bot]", "git push origin", "git worktree remove",
             "git fetch origin", "git fetch origin", "git worktree add", "git add --all", "git -c user.name=github-actions[bot]",
-            "git push --force", "git worktree remove", "gh pr list", "gh pr create", "gh issue comment", "gh issue edit"])
-        self.assertIn("commit-tree", rec.calls[3])
-        self.assertIn(s.EMPTY_TREE, rec.calls[3], "it shares nothing with main")
-        self.assertEqual(rec.calls[4][-1], "0123abcd:refs/heads/submissions")
-        self.assertEqual(rec.calls[9][-2:], ["-m", "Describe the submissions branch"])
-        self.assertEqual(rec.calls[10][-1], "HEAD:refs/heads/submissions")
-        self.assertIn("+refs/heads/submissions:refs/remotes/origin/submissions", rec.calls[12],
+            "git push --force", "git worktree remove", "gh pr list", "gh pr create",
+            # Whether another ticket for the same arrived meanwhile, and whether enough accounts ask for it by now.
+            "gh pr list", "gh issue comment", "gh issue edit", "git fetch origin"])
+        self.assertIn("commit-tree", rec.calls[4])
+        self.assertIn(s.EMPTY_TREE, rec.calls[4], "it shares nothing with main")
+        self.assertEqual(rec.calls[5][-1], "0123abcd:refs/heads/submissions")
+        self.assertEqual(rec.calls[10][-2:], ["-m", "Describe the submissions branch"])
+        self.assertEqual(rec.calls[11][-1], "HEAD:refs/heads/submissions")
+        self.assertIn("+refs/heads/submissions:refs/remotes/origin/submissions", rec.calls[13],
                       "fetched again, so the pull request's branch starts from the front page just pushed")
-        self.assertIn("+refs/heads/submission/42:refs/remotes/origin/submission/42", rec.calls[13])
+        self.assertIn("+refs/heads/submission/42:refs/remotes/origin/submission/42", rec.calls[14])
         front, pull = self.worktrees(rec)
         self.assertEqual(os.listdir(front), ["README.md"], "the front page goes onto the branch by itself, not into a pull request")
         with open(os.path.join(front, "README.md"), encoding="utf-8") as f:
@@ -1267,16 +1279,31 @@ class NothingIsProposedTwice(WorkflowHarness):
         _, rec, _ = self.run_main(issue, answers)
         self.assertTrue(any(c[:3] == ["gh", "pr", "create"] for c in rec.calls), "its own branch is passed over")
 
-    def test_the_same_translation_twice_opens_no_pull_request(self):
-        waiting = {"path": "translations/18.json",
-                   "body": {"type": "translation", "issue": 18, "language": "de", "english": "Save",
-                            "suggestion": "Speichern"}}
+    def test_a_translation_that_is_accepted_already_opens_no_pull_request(self):
+        accepted = {"type": "translation", "issue": 7, "submittedBy": "somebodyelse", "language": "de",
+                    "texts": [{"english": "Save", "suggestion": "Speichern"}]}
         issue = ticket("translation", translation_pairs())
-        code, rec, _ = self.run_main(issue, self.waiting(waiting), workspace(en={"Save": "Save"}))
-        self.assertEqual(code, 0)
+        _, rec, _ = self.run_main(issue, [
+            ("git fetch origin", (0, "")),
+            ("git ls-tree -r", (0, "README.md\ntranslations/de/7.json\n")),
+            ("git show origin/submissions:translations/de/7.json", (0, json.dumps(accepted))),
+            ("gh pr list", (0, "[]")),
+        ], workspace(en={"Save": "Save"}))
         self.assertFalse(any(c[:3] == ["gh", "pr", "create"] for c in rec.calls))
         with open(rec.calls[-1][rec.calls[-1].index("--body-file") + 1], encoding="utf-8") as f:
-            self.assertIn("#18 says the same about the same text", f.read())
+            self.assertIn("#7 said the same about the same text and is accepted already", f.read())
+
+    def test_a_ticket_branch_counts_for_its_own_ticket_only(self):
+        # A ticket's branch starts from the submissions branch and so carries what was accepted by then. None of
+        # that is waiting: read as such, one accepted fix would be counted as a voice once per open pull request.
+        elsewhere_calls = self.waiting({"path": "translations/de/7.json", "body": {
+            "type": "translation", "issue": 7, "submittedBy": "somebodyelse", "language": "de",
+            "texts": [{"english": "Save", "suggestion": "Speichern"}]}})
+        recorder = Recorder(elsewhere_calls)
+        with mock.patch.object(s, "run", recorder):
+            elsewhere = s.elsewhere_of("aaskjer/TwitchSentry", "submission/42")
+        self.assertEqual(elsewhere.waiting, [], "the file of ticket 7 on the branch of ticket 18 is not ticket 18's")
+        self.assertFalse(any(c[:2] == ["git", "show"] for c in recorder.calls), "and it is not even read")
 
     def test_another_wording_for_the_same_text_is_proposed_and_says_so(self):
         waiting = {"path": "translations/18.json",
@@ -1287,16 +1314,6 @@ class NothingIsProposedTwice(WorkflowHarness):
         created = next(c for c in rec.calls if c[:3] == ["gh", "pr", "create"])
         with open(created[created.index("--body-file") + 1], encoding="utf-8") as f:
             self.assertIn("**#18 wants something else for the same text.**", f.read())
-
-    def test_a_text_another_ticket_proposes_the_same_way_is_left_out_of_a_list(self):
-        waiting = {"path": "translations/de/18.json",
-                   "body": {"type": "translation", "issue": 18, "language": "de",
-                            "texts": [{"english": "Save", "suggestion": "Speichern"}]}}
-        issue = ticket("translation", translation_pairs(texts=[{"english": "Cancel", "suggestion": "Abbrechen"}]))
-        _, rec, _ = self.run_main(issue, self.waiting(waiting), workspace(en={"Save": "Save", "Cancel": "Cancel"}))
-        created = next(c for c in rec.calls if c[:3] == ["gh", "pr", "create"])
-        with open(created[created.index("--body-file") + 1], encoding="utf-8") as f:
-            self.assertIn("1 other text(s) of the ticket are left out: #18 proposes them already", f.read())
 
     def test_the_same_text_in_another_language_is_its_own_decision(self):
         waiting = {"path": "translations/18.json",
@@ -1362,8 +1379,8 @@ class TheLanguageCode(WorkflowHarness):
         issue["title"] = "Translation: Save"
         _, rec, _ = self.run_main(issue, [("gh pr create", (0, "https://github.com/aaskjer/TwitchSentry/pull/8\n"))],
                                   workspace(en={"Save": "Save"}))
-        edit = rec.calls[-1]
-        self.assertEqual(edit[:4], ["gh", "issue", "edit", "42"])
+        edit = next(c for c in rec.calls if c[:3] == ["gh", "issue", "edit"])
+        self.assertEqual(edit[3], "42")
         self.assertEqual(edit[edit.index("--title") + 1], "Translation (de): Save")
 
     def test_a_title_with_the_code_is_left_alone(self):
@@ -1418,10 +1435,19 @@ class AMergedSubmission(WorkflowHarness):
     def test_a_translation_is_told_where_it_goes_next(self):
         answer = '{"state": "OPEN", "labels": [{"name": "share: translation"}]}'
         files = '{"files": [{"path": "translations/de/42.json"}]}'
-        _, rec, _ = self.closed(self.pull(), [("gh issue view", (0, answer)), ("gh pr view", (0, files))])
-        self.assertEqual(rec.commands(), ["gh issue view", "gh pr view", "gh issue comment", "gh issue close"])
+        _, rec, _ = self.closed(self.pull(), [("gh issue view", (0, answer)), ("gh pr view", (0, files)),
+                                              ("gh pr list", (0, "[]")), ("gh issue list", (0, json.dumps([
+                                                  {"number": 42, "author": {"login": "somestreamer"}, "labels": []}]))),
+                                              ("git show origin/submissions:translations/de/42.json", (0, json.dumps({
+                                                  "type": "translation", "issue": 42, "language": "de",
+                                                  "texts": [{"english": "Save", "suggestion": "Speichern"}]})))])
+        # The file names the tickets that were counted, and the look around says which of them still wait elsewhere.
+        self.assertEqual(rec.commands(), ["gh issue view", "gh pr view", "git fetch origin",
+                                          "git show origin/submissions:translations/de/42.json",
+                                          "git fetch origin", "git ls-tree -r", "gh pr list", "gh issue list",
+                                          "gh issue comment", "gh issue close"])
         self.assertEqual(rec.calls[1][3], "50", "the merged pull request says which file it added")
-        with open(rec.calls[2][rec.calls[2].index("--body-file") + 1], encoding="utf-8") as f:
+        with open(rec.calls[8][rec.calls[8].index("--body-file") + 1], encoding="utf-8") as f:
             body = f.read()
         self.assertIn("/blob/submissions/translations/de/42.json", body)
         self.assertIn("language files on the `feed` branch", body)
@@ -1438,14 +1464,18 @@ class AMergedSubmission(WorkflowHarness):
         self.assertIn("waits for the maintainer", body)
 
     def test_closing_it_without_merging_leaves_the_ticket_open(self):
-        code, rec, _ = self.closed(self.pull(merged=False), [])
-        self.assertEqual((code, rec.calls), (0, []))
+        # A translation's tickets are closed with it: see ATranslationTheMaintainerDecides.
+        code, rec, _ = self.closed(self.pull(merged=False), [("gh api repos", (0, "[]"))])
+        self.assertEqual(code, 0)
+        self.assertFalse(any(c[:2] == ["gh", "issue"] for c in rec.calls), "what to tell the ticket is the maintainer's to say")
 
     def test_only_a_branch_of_this_workflow_merged_into_submissions_counts(self):
-        for pull in (self.pull(base="main"), self.pull(head="claude/profiles-branch"), self.pull(head="submission/42/x"),
-                     self.pull(head="submission/"), self.pull(head_repo="someone/TwitchSentry"), self.pull(head_repo=None)):
-            code, rec, _ = self.closed(pull, [])
-            self.assertEqual((code, rec.calls), (0, []), pull)
+        for merged in (True, False):
+            for pull in (self.pull(merged, base="main"), self.pull(merged, head="claude/profiles-branch"),
+                         self.pull(merged, head="submission/42/x"), self.pull(merged, head="submission/"),
+                         self.pull(merged, head_repo="someone/TwitchSentry"), self.pull(merged, head_repo=None)):
+                code, rec, _ = self.closed(pull, [])
+                self.assertEqual((code, rec.calls), (0, []), pull)
 
     def test_a_ticket_already_closed_or_of_another_kind_is_left_as_it_is(self):
         for answer in ('{"state": "CLOSED", "labels": [{"name": "share: spam list"}]}',
@@ -1457,6 +1487,756 @@ class AMergedSubmission(WorkflowHarness):
     def test_a_ticket_github_cannot_find_fails_the_run(self):
         code, rec, _ = self.closed(self.pull(), [("gh issue view", (1, "", "GraphQL: Could not resolve to an issue"))])
         self.assertEqual((code, rec.commands()), (1, ["gh issue view"]))
+
+
+SAVE = {"english": "Save", "suggestion": "Speichern"}
+CANCEL = {"english": "Cancel", "suggestion": "Abbrechen"}
+
+
+class FakeRepo:
+    """Stands in for git and GitHub with a repository's state behind it: branches and their files, pull requests
+    and tickets. Just enough of each call for what happens once translation tickets wait side by side."""
+
+    def __init__(self):
+        self.branches = {"submissions": {"README.md": README}}
+        self.commits = {"submissions": "commit-of-submissions"}
+        self.worktrees = {}
+        self.pulls = {}
+        self.tickets = {}
+        self.calls = []
+        # What GitHub says to a merge before it goes through, by pull request.
+        self.refusals = {}
+        # Branches another run pushes to between being read and being merged.
+        self.moving = set()
+        # Pull requests another run merges between being read and being merged here.
+        self.taken_meanwhile = set()
+        # What other runs do right before a push to a branch goes through, or a pull request from it is opened.
+        self.before_push = {}
+        self.before_pull = {}
+        # Calls to gh that GitHub answers with an error, such as "issue list".
+        self.broken = set()
+        self.pushes = 0
+
+    def asks(self, number, login="somestreamer", texts=None, relayed=False):
+        """A translation ticket as an event brings it, open on GitHub."""
+        issue = ticket("translation", translation_pairs(english="", current="", suggestion="", texts=texts or [SAVE]), number)
+        issue["user"] = {"login": login}
+        issue["title"] = "Translation (de): something"
+        issue["labels"] = issue["labels"] + ([{"name": s.VIA_RELAY}] if relayed else [])
+        said = self.tickets[number]["comments"] if number in self.tickets else []
+        self.tickets[number] = {"issue": issue, "state": "OPEN", "comments": said}
+        return issue
+
+    def waits(self, number, login="somestreamer", texts=None, voices=(), relayed=False):
+        """A translation ticket with its pull request open, #1000 + the ticket's number, and the tickets counted
+        there: (number, account), and the English texts it asks the same for when that is not all of them."""
+        self.asks(number, login, texts, relayed)
+        document = {"type": "translation", "issue": number, "submittedBy": login, "submittedAt": "2026-09-14T12:00:00Z",
+                    "language": "de", "texts": texts or [SAVE]}
+        for voice in voices:
+            wanted = [t for t in document["texts"] if len(voice) < 3 or t["english"] in voice[2]]
+            self.asks(voice[0], voice[1], wanted, voice[1] == "TicketRelay")
+            document.setdefault("voices", []).append(s.voice_entry(self.tickets[voice[0]]["issue"], document,
+                                                                   [t["english"] for t in wanted]))
+        branch, path = "submission/%d" % number, "translations/de/%d.json" % number
+        content = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+        self.branches[branch] = dict(self.branches["submissions"], **{path: content})
+        self.commits[branch] = "commit-of-%d" % number
+        self.pulls[1000 + number] = {"head": branch, "state": "OPEN", "sha": self.commits[branch], "path": path,
+                                     "title": "Translation (de) from #%d" % number, "files": self.branches[branch],
+                                     "body": s.with_voices("Merging this accepts it.", document)}
+        return self
+
+    def document(self, number):
+        return json.loads(self.branches["submission/%d" % number]["translations/de/%d.json" % number])
+
+    def counted(self, number):
+        return [v["issue"] for v in self.document(number).get("voices", [])]
+
+    def said(self, number):
+        return self.tickets[number]["comments"]
+
+    def state(self, number):
+        return self.tickets[number]["state"]
+
+    def event(self, number, merged):
+        pull = self.pulls[1000 + number]
+        return {"action": "closed", "pull_request": {
+            "number": 1000 + number, "merged": merged, "base": {"ref": "submissions"},
+            "head": {"ref": pull["head"], "sha": pull["sha"], "repo": {"full_name": "aaskjer/TwitchSentry"}}}}
+
+    def merged_by_hand(self, number):
+        """The maintainer's merge: the file is on the submissions branch, and GitHub has deleted the ticket's branch."""
+        pull = self.pulls[1000 + number]
+        self.branches["submissions"][pull["path"]] = self.branches.pop(pull["head"])[pull["path"]]
+        pull["state"] = "MERGED"
+        return self.event(number, True)
+
+    def closed_by_hand(self, number):
+        self.pulls[1000 + number]["state"] = "CLOSED"
+        return self.event(number, False)
+
+    def merged(self):
+        return sorted(int(p["head"].split("/")[1]) for p in self.pulls.values() if p["state"] == "MERGED")
+
+    def waiting(self):
+        return sorted(int(p["head"].split("/")[1]) for p in self.pulls.values() if p["state"] == "OPEN" and not p.get("fork"))
+
+    def merges_asked(self, number):
+        return [c for c in self.calls if c[:4] == ["gh", "api", "--method", "PUT"] and "/pulls/%d/" % (1000 + number) in c[4]]
+
+    def ticket_branches(self):
+        return sorted(b for b in self.branches if b != "submissions")
+
+    def __call__(self, args, check=True, cwd=None):
+        args = list(args)
+        self.calls.append(args)
+        code, out, err = self.answer(args, cwd)
+        if check and code != 0:
+            raise subprocess.CalledProcessError(code, args, output=out, stderr=err or "failed")
+        return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
+
+    def answer(self, args, cwd):
+        def value(name):
+            return args[args.index(name) + 1]
+
+        def text(name):
+            with open(value(name), encoding="utf-8") as f:
+                return f.read()
+
+        if args[0] == "git":
+            return self.git(args, cwd)
+        if args[1] == "api":
+            return self.api(args)
+        what = args[1:3]
+        if what == ["issue", "edit"]:
+            self.tickets[int(args[3])]["issue"]["title"] = value("--title")
+        if " ".join(what) in self.broken:
+            return 1, "", "gh: Bad gateway (HTTP 502)"
+        if what == ["pr", "list"]:
+            return 0, json.dumps([
+                {"number": n, "url": "https://example.invalid/pull/%d" % n, "headRefName": p["head"], "headRefOid": p["sha"],
+                 "state": p["state"], "isCrossRepository": p.get("fork", False), "title": p.get("title", "")}
+                for n, p in sorted(self.pulls.items()) if value("--state") == "all" or p["state"] == value("--state").upper()]), ""
+        if what == ["pr", "create"]:
+            branch = value("--head")
+            self.before_pull.pop(branch, lambda: None)()
+            number = 1000 + int(branch.split("/")[1])
+            while number in self.pulls:
+                number += 1000
+            files = self.branches[branch]
+            self.pulls[number] = {"head": branch, "state": "OPEN", "sha": self.commits[branch], "title": value("--title"),
+                                  "body": text("--body-file"), "files": files,
+                                  "path": next(p for p in files if p not in self.branches["submissions"])}
+            return 0, "https://example.invalid/pull/%d\n" % number, ""
+        if what == ["pr", "view"]:
+            pull, field = self.pulls[int(args[3])], value("--json")
+            return 0, json.dumps({"files": [{"path": pull["path"]}]}) if field == "files" else pull[field] + "\n", ""
+        if what == ["pr", "edit"]:
+            self.pulls[int(args[3])]["body"] = text("--body-file")
+        if what == ["pr", "close"]:
+            self.pulls[int(args[3])].update(state="CLOSED", comment=value("--comment"))
+        if what == ["issue", "list"]:
+            return 0, json.dumps([
+                {"number": n, "author": {"login": t["issue"]["user"]["login"]}, "labels": t["issue"]["labels"]}
+                for n, t in sorted(self.tickets.items())
+                if t["state"] == "OPEN" and any(label["name"] == value("--label") for label in t["issue"]["labels"])]), ""
+        if what == ["issue", "view"]:
+            seen = self.tickets[int(args[3])]
+            return 0, json.dumps({"state": seen["state"], "labels": seen["issue"]["labels"]}), ""
+        if what == ["issue", "comment"]:
+            self.tickets[int(args[3])]["comments"].append(text("--body-file"))
+        if what == ["issue", "close"]:
+            self.tickets[int(args[3])].update(state="CLOSED", reason=value("--reason"))
+        return 0, "", ""
+
+    def git(self, args, cwd):
+        def files_of(name):
+            if name.startswith("pull/"):
+                return self.pulls[int(name.split("/")[1])]["files"]
+            return self.branches.get(name)
+
+        if args[1] == "fetch":
+            return (0, "", "") if files_of(args[-1].split(":refs/remotes/origin/")[-1]) is not None else (128, "", "no such ref")
+        if args[1] == "ls-tree":
+            files = files_of(args[-1][len("origin/"):])
+            return (0, "\n".join(sorted(files)) + "\n", "") if files is not None else (128, "", "")
+        if args[1] == "show":
+            name, path = args[2][len("origin/"):].split(":", 1)
+            text = (files_of(name) or {}).get(path)
+            return (0, text, "") if text is not None else (128, "", "no such file")
+        if args[1] == "rev-parse":
+            branch = args[2][len("refs/remotes/origin/"):]
+            read = self.commits[branch]
+            if branch in self.moving:
+                self.commits[branch] = read + "-and-on"
+            return 0, read + "\n", ""
+        if args[1:3] == ["worktree", "add"]:
+            self.worktrees[args[4]] = dict(files_of(args[5][len("refs/remotes/origin/"):]))
+        if args[1] == "push":
+            return self.push(args, cwd)
+        return 0, "", ""
+
+    def push(self, args, cwd):
+        source, branch = args[-1].split(":refs/heads/")
+        self.before_push.pop(branch, lambda: None)()
+        lease = next((a.rsplit(":", 1)[1] for a in args if a.startswith("--force-with-lease=")), None)
+        if lease is not None and self.commits.get(branch if branch in self.branches else None) != lease:
+            return 1, "", "! [rejected] (stale info)"
+        mine = [p for p in self.pulls.values() if p["head"] == branch and p["state"] == "OPEN" and not p.get("fork")]
+        if not source:
+            del self.branches[branch]
+            for pull in mine:
+                pull["state"] = "CLOSED"
+            return 0, "", ""
+        # The files the script wrote into its worktree, on top of what that started from.
+        files = dict(self.worktrees[cwd])
+        for folder, _, names in os.walk(cwd):
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    files[os.path.relpath(os.path.join(folder, name), cwd).replace(os.sep, "/")] = f.read()
+        self.pushes += 1
+        self.branches[branch], self.commits[branch] = files, "push-%d" % self.pushes
+        for pull in mine:
+            pull.update(files=files, sha=self.commits[branch])
+        return 0, "", ""
+
+    def api(self, args):
+        if "--method" not in args:
+            if "/issues/" in args[2]:
+                seen = self.tickets[int(args[2].rsplit("/", 1)[1])]
+                return 0, json.dumps(dict(seen["issue"], state=seen["state"].lower())), ""
+            return 0, json.dumps([{"ref": "refs/heads/" + b, "object": {"sha": self.commits[b]}}
+                                  for b in sorted(self.branches) if b.startswith("submission/")]), ""
+        method, path = args[args.index("--method") + 1], args[4]
+        if method == "DELETE":
+            branch = path.split("/git/refs/heads/")[1]
+            if branch not in self.branches:
+                return 1, "", "gh: Reference does not exist (HTTP 422)"
+            del self.branches[branch]
+            return 0, "", ""
+        number = int(path.split("/pulls/")[1].split("/")[0])
+        pull, fields = self.pulls[number], dict(a.split("=", 1) for a in args[5:] if "=" in a)
+        if number in self.taken_meanwhile:
+            pull["state"] = "MERGED"
+            return 1, "", "gh: Pull Request is not mergeable (HTTP 405)"
+        if self.refusals.get(number):
+            return 1, "", self.refusals[number].pop(0)
+        if fields.get("sha") != self.commits[pull["head"]]:
+            return 1, "", "gh: Head branch was modified. Review and try the merge again. (HTTP 409)"
+        if fields.get("merge_method") != "rebase":
+            return 1, "", "gh: Merge commits are not allowed on this repository. (HTTP 405)"
+        self.branches["submissions"][pull["path"]] = self.branches[pull["head"]][pull["path"]]
+        pull["state"] = "MERGED"
+        return 0, "{}", ""
+
+
+class TranslationHarness(WorkflowHarness):
+    def arrives(self, fake, number=42, login="somestreamer", texts=None, relayed=False):
+        """A ticket is opened, or edited to ask for this now."""
+        return self.looked_at(fake, fake.asks(number, login, texts, relayed))
+
+    def looked_at(self, fake, issue):
+        code, _, _ = self.run_main(issue, fake, workspace(en={"Save": "Save", "Cancel": "Cancel"}))
+        return code
+
+
+class OnePullRequestPerWording(TranslationHarness):
+    """A translation is proposed once. Whoever asks for the same in the same words is counted in the pull request
+    that proposes it, in the file itself, so who asked stays on record and the maintainer decides once."""
+
+    def test_the_first_ticket_for_a_wording_gets_the_pull_request(self):
+        fake = FakeRepo()
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual(fake.waiting(), [42])
+        self.assertNotIn("voices", fake.document(42))
+        self.assertNotIn("voices", fake.pulls[1042]["body"], "nobody else asks for it yet")
+        self.assertIn("This is now a pull request: https://example.invalid/pull/1042", fake.said(42)[-1])
+
+    def test_the_next_one_is_counted_there(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual((fake.waiting(), fake.ticket_branches()), ([18], ["submission/18"]), "no second pull request")
+        document = fake.document(18)
+        self.assertEqual(document["voices"], [{"issue": 42, "by": "somestreamer", "at": "2026-09-14T12:00:00Z"}])
+        self.assertEqual((document["issue"], document["submittedBy"], document["texts"]), (18, "somebodyelse", [SAVE]))
+        body = fake.pulls[1018]["body"]
+        self.assertTrue(body.startswith("Merging this accepts it.\n\n"), "what it said before stays")
+        self.assertIn("**2 tickets ask for this wording**, this one's included: #42 asks for the same. Merging this closes "
+                      "them too, and closing it without a merge turns them down with it. Once more than 10 different "
+                      "accounts ask for every text here, it is accepted without waiting for a merge.", body)
+        self.assertEqual((fake.state(42), len(fake.said(42))), ("OPEN", 1), "it waits with the pull request")
+        self.assertEqual(self.told_the_workflow(), "", "two accounts take nothing up")
+        self.assertIn("#1018 asks for the same in the same words already, so this ticket is counted there", fake.said(42)[0])
+        self.assertIn("Editing it checks it again.", fake.said(42)[0])
+
+        self.arrives(fake, 43, "athird")
+        self.assertEqual(fake.counted(18), [42, 43])
+        self.assertIn("**3 tickets ask for this wording**, this one's included: #42, #43 ask for the same.", fake.pulls[1018]["body"])
+        self.assertEqual(fake.pulls[1018]["body"].count(s.VOICES_START), 1, "written anew, not added once more")
+
+    def test_a_counted_ticket_is_titled_like_any_other(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        issue = fake.asks(42)
+        issue["title"] = "Translation: Save"
+        self.looked_at(fake, issue)
+        self.assertEqual(fake.tickets[42]["issue"]["title"], "Translation (de): Save")
+
+    def test_an_edit_that_changes_nothing_writes_nothing(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        self.arrives(fake)
+        self.arrives(fake, 18, "somebodyelse")
+        pushes, body = fake.pushes, fake.pulls[1018]["body"]
+        self.arrives(fake)
+        self.arrives(fake, 18, "somebodyelse")
+        self.assertEqual(fake.pushes, pushes)
+        self.assertEqual(len(fake.said(42)), 1, "nor does it say the same again")
+        self.assertEqual((fake.counted(18), fake.pulls[1018]["body"]), ([42], body))
+
+    def test_a_second_ticket_from_an_account_that_asks_already_adds_nothing(self):
+        for fake, by, first in ((FakeRepo().waits(18), "SomeStreamer", 18),
+                                (FakeRepo().waits(18, "somebodyelse", voices=[(19, "somestreamer")]), "somestreamer", 19)):
+            self.assertEqual(self.arrives(fake, login=by), 0)
+            self.assertEqual((fake.waiting(), fake.pushes), ([18], 0))
+            self.assertIn("#%d says the same about the same text, and is waiting to be picked up" % first, fake.said(42)[-1])
+            self.assertIn("A second ticket from the same account adds nothing", fake.said(42)[-1])
+
+    def test_one_that_took_the_place_of_a_closed_ticket_counts(self):
+        fake = FakeRepo().waits(18, "somebodyelse", voices=[(19, "somestreamer")])
+        fake.tickets[19]["state"] = "CLOSED"
+        self.arrives(fake)
+        self.assertEqual(fake.counted(18), [19, 42])
+
+    def test_a_second_ticket_without_an_account_adds_nothing(self):
+        fake = FakeRepo().waits(18, "TicketRelay", relayed=True)
+        self.assertEqual(self.arrives(fake, login="TicketRelay", relayed=True), 0)
+        self.assertEqual((fake.waiting(), fake.pushes), ([18], 0))
+        self.assertIn("Tickets sent without a GitHub account count as one voice together", fake.said(42)[-1])
+
+        fake = FakeRepo().waits(18, "somebodyelse")
+        self.arrives(fake, login="TicketRelay", relayed=True)
+        self.assertEqual(fake.counted(18), [42])
+        self.assertNotIn("Editing it", fake.said(42)[-1], "whoever sent it cannot")
+
+    def test_a_list_proposes_only_what_nobody_does_yet(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        self.arrives(fake, texts=[SAVE, CANCEL])
+        self.assertEqual(fake.document(42)["texts"], [CANCEL])
+        self.assertEqual(fake.counted(18), [42])
+        self.assertIn("1 other text(s) of the ticket are left out: #18 proposes them already", fake.pulls[1042]["body"])
+        self.assertEqual(len(fake.said(42)), 1, "one comment for both")
+        self.assertIn("This is now a pull request", fake.said(42)[0])
+        self.assertIn("#1018 asks for some of these texts in the same words already", fake.said(42)[0])
+
+    def test_a_ticket_is_counted_for_the_texts_it_asks_for(self):
+        fake = FakeRepo().waits(18, "somebodyelse", [SAVE, CANCEL])
+        self.arrives(fake)
+        self.assertEqual(fake.document(18)["voices"][0]["texts"], ["Save"])
+        self.assertIn("Every text here has 1 ticket(s) behind it so far", fake.pulls[1018]["body"])
+
+    def test_other_words_are_a_pull_request_of_their_own(self):
+        fake = FakeRepo().waits(18, "somebodyelse", [{"english": "Save", "suggestion": "Sichern"}])
+        self.arrives(fake)
+        self.assertEqual((fake.waiting(), fake.counted(18)), ([18, 42], []))
+        self.assertIn("**#18 wants something else for the same text.**", fake.pulls[1042]["body"])
+
+    def test_a_ticket_that_asks_for_one_text_in_two_wordings_is_answered(self):
+        fake = FakeRepo()
+        self.arrives(fake, texts=[SAVE, {"english": "Save", "suggestion": "Sichern"}])
+        self.assertEqual(fake.waiting(), [])
+        self.assertIn("the same English text in two different wordings", fake.said(42)[-1])
+        self.arrives(fake, texts=[SAVE, SAVE])
+        self.assertEqual(fake.document(42)["texts"], [SAVE], "the same twice is one")
+
+    def test_a_pull_request_from_a_fork_gathers_nobody(self):
+        # Anyone can open a pull request into the branch from a fork, and call its branch what they like.
+        fake = FakeRepo().waits(18, "somebodyelse")
+        fake.pulls[1018]["fork"] = True
+        self.arrives(fake)
+        self.assertEqual((fake.waiting(), fake.counted(18)), ([42], []))
+        self.assertEqual(fake.pulls[1018]["body"], "Merging this accepts it.")
+
+    def test_a_ticket_edited_to_ask_for_something_else_is_no_longer_counted(self):
+        fake = FakeRepo().waits(18, "somebodyelse", voices=[(42, "somestreamer")])
+        self.arrives(fake, texts=[{"english": "Save", "suggestion": "Sichern"}])
+        self.assertNotIn("voices", fake.document(18))
+        self.assertEqual(fake.pulls[1018]["body"], "Merging this accepts it.")
+        self.assertEqual(fake.document(42)["texts"][0]["suggestion"], "Sichern")
+
+        # Nor when what it says now cannot be read as a translation at all.
+        fake = FakeRepo().waits(18, "somebodyelse", voices=[(42, "somestreamer"), (43, "athird")])
+        self.arrives(fake, texts=[{"english": "Save", "suggestion": ""}])
+        self.assertEqual((fake.counted(18), fake.waiting()), ([43], [18]))
+        self.assertIn("There is nothing under *What it should say*", fake.said(42)[-1])
+
+    def test_when_the_first_ticket_is_worded_anew_the_next_one_takes_over(self):
+        fake = FakeRepo().waits(18, "somebodyelse", voices=[(42, "somestreamer"), (43, "athird")])
+        self.assertEqual(self.arrives(fake, 18, "somebodyelse", [{"english": "Save", "suggestion": "Sichern"}]), 0)
+        self.assertEqual(fake.waiting(), [18, 42])
+        self.assertNotIn("voices", fake.document(18))
+        self.assertNotIn("voices", fake.pulls[1018]["body"])
+        self.assertEqual((fake.document(42)["texts"], fake.counted(42)), ([SAVE], [43]))
+        self.assertIn("This is now a pull request: https://example.invalid/pull/1042", fake.said(42)[-1])
+        self.assertIn("#1042 asks for the same in the same words already", fake.said(43)[-1])
+
+    def test_when_the_first_ticket_changes_one_of_its_texts_only_that_one_moves(self):
+        fake = FakeRepo().waits(18, "somebodyelse", [SAVE, CANCEL], voices=[(42, "somestreamer")])
+        self.arrives(fake, 18, "somebodyelse", [SAVE, {"english": "Cancel", "suggestion": "Verwerfen"}])
+        self.assertEqual(fake.document(18)["voices"][0]["texts"], ["Save"])
+        self.assertEqual(fake.document(42)["texts"], [CANCEL])
+
+        # A text it takes on besides is not one the others asked for.
+        fake = FakeRepo().waits(18, "somebodyelse", voices=[(42, "somestreamer")])
+        self.arrives(fake, 18, "somebodyelse", [SAVE, CANCEL])
+        self.assertEqual(fake.document(18)["voices"][0]["texts"], ["Save"])
+        self.assertEqual(fake.waiting(), [18])
+
+    def test_a_ticket_left_with_nothing_of_its_own_gives_its_pull_request_up(self):
+        fake = FakeRepo().waits(18, "somebodyelse", [{"english": "Save", "suggestion": "Sichern"}], voices=[(20, "athird")])
+        fake.waits(42)
+        self.assertEqual(self.arrives(fake, 18, "somebodyelse"), 0)
+        self.assertEqual((fake.pulls[1018]["state"], fake.counted(42)), ("CLOSED", [18]))
+        self.assertIn("Nothing was decided", fake.pulls[1018]["comment"])
+        self.assertEqual(fake.document(20)["texts"][0]["suggestion"], "Sichern", "whoever was counted there takes over")
+        self.assertEqual(fake.ticket_branches(), ["submission/20", "submission/42"])
+        self.assertEqual([fake.state(n) for n in (18, 20, 42)], ["OPEN"] * 3, "and nobody was turned down")
+
+    def test_two_that_arrive_together_end_up_in_one_pull_request(self):
+        # Neither run saw the other's pull request before opening its own. Whichever looks again puts it right.
+        for other, first, second in ((41, 41, 42), (43, 42, 43)):
+            fake = FakeRepo()
+            fake.before_pull["submission/42"] = lambda: fake.waits(other, "somebodyelse")
+            self.assertEqual(self.arrives(fake), 0)
+            self.assertEqual((fake.waiting(), fake.counted(first)), ([first], [second]))
+            self.assertEqual(fake.ticket_branches(), ["submission/%d" % first])
+            self.assertIn("is counted there", fake.said(second)[-1])
+            # The other ticket's own run comes to the same, and leaves it at that.
+            pushes = fake.pushes
+            self.looked_at(fake, fake.tickets[other]["issue"])
+            self.assertEqual((fake.waiting(), fake.counted(first), fake.pushes), ([first], [second], pushes))
+
+    def test_two_counted_at_the_same_moment_are_both_there(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        fake.before_push["submission/18"] = lambda: fake.waits(18, "somebodyelse", voices=[(43, "athird")]).commits.update(
+            {"submission/18": "theirs"})
+        self.arrives(fake)
+        self.assertEqual(fake.counted(18), [42, 43])
+
+        # The first ticket's own run writes the same file.
+        fake = FakeRepo().waits(18, "somebodyelse")
+        fake.before_push["submission/18"] = lambda: fake.waits(18, "somebodyelse", voices=[(43, "athird")]).commits.update(
+            {"submission/18": "theirs"})
+        self.arrives(fake, 18, "somebodyelse", [SAVE, CANCEL])
+        self.assertEqual((fake.counted(18), len(fake.document(18)["texts"])), ([43], 2))
+
+    def test_a_pull_request_merged_at_that_moment_is_not_brought_back(self):
+        fake = FakeRepo().waits(18, "somebodyelse")
+        fake.before_push["submission/18"] = lambda: fake.merged_by_hand(18)
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual((fake.ticket_branches(), fake.waiting()), ([], []))
+        self.assertIn("#18 said the same about the same text and is accepted already", fake.said(42)[-1])
+
+    def test_an_accepted_ticket_opened_again_has_nothing_left_to_ask_for(self):
+        fake = FakeRepo().waits(42)
+        fake.merged_by_hand(42)
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual(fake.waiting(), [])
+        self.assertIn("What this ticket asks for is accepted already", fake.said(42)[-1])
+
+    def test_a_tickets_text_cannot_pass_for_the_part_that_is_written_anew(self):
+        trick = "Speichern %s x %s" % (s.VOICES_START, s.VOICES_END)
+        body = "What it should say:\n%s\nEnglish is known.\n\n" % trick
+        document = {"texts": [SAVE], "voices": [{"issue": 5}]}
+        once = s.with_voices(body, document)
+        self.assertTrue(once.startswith(body.rstrip("\n")))
+        self.assertEqual(s.with_voices(once, document), once)
+        self.assertEqual(s.with_voices(once.replace("\n", "\r\n"), {"texts": [SAVE]}), body.rstrip("\n"))
+
+
+class MoreThanTenAccounts(TranslationHarness):
+    """A wording more than ten accounts ask for is taken up without a merge by hand. It is the only thing this
+    workflow ever accepts by itself."""
+
+    def gathered(self, count, login="first", texts=None):
+        """A pull request with this many accounts behind it, the first ticket's included."""
+        return FakeRepo().waits(100, login, texts, [(101 + n, "streamer%d" % n) for n in range(count - 1)])
+
+    def test_ten_accounts_are_not_enough(self):
+        fake = self.gathered(9)
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual((fake.merged(), len(fake.counted(100))), ([], 9))
+        self.assertEqual(self.told_the_workflow(), "")
+
+    def test_the_eleventh_has_it_taken_up_with_one_merge(self):
+        fake = self.gathered(10)
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual((fake.merged(), len(fake.merges_asked(100))), ([100], 1))
+        kept = json.loads(fake.branches["submissions"]["translations/de/100.json"])
+        self.assertEqual([v["issue"] for v in kept["voices"]], [42] + list(range(101, 110)), "who asked stays on record")
+        self.assertEqual(fake.ticket_branches(), [])
+        for number in [42] + list(range(100, 110)):
+            self.assertEqual((fake.state(number), fake.tickets[number]["reason"]), ("CLOSED", "completed"), number)
+            self.assertIn("More than 10 different accounts ask for this in the same words, so it is accepted without waiting "
+                          "for a merge by hand. #1100 was merged", fake.said(number)[-1])
+            self.assertIn("/blob/submissions/translations/de/100.json", fake.said(number)[-1])
+            self.assertIn("a comment %s says when" % ("here" if number == 100 else "on #100"), fake.said(number)[-1])
+        self.assertEqual(fake.merges_asked(100)[0][5:], ["-f", "merge_method=rebase", "-f", "sha=push-1"],
+                         "as it was read: what was pushed since is not what was counted")
+        # GitHub starts no run for what the workflow's own token merges, so the feed job has to be told.
+        self.assertIn("merged=true", self.told_the_workflow())
+
+    def test_tickets_sent_without_an_account_are_one_voice_together(self):
+        # However they came to be listed: whoever sends them has no account, so nothing tells one from another.
+        fake = FakeRepo().waits(100, "first", voices=[(101 + n, "streamer%d" % n) for n in range(8)]
+                                + [(120 + n, "TicketRelay") for n in range(5)])
+        self.arrives(fake)
+        self.assertEqual(fake.merged(), [100], "nine accounts, this one, and the relay")
+
+        fake = FakeRepo().waits(100, "first", voices=[(101 + n, "streamer%d" % n) for n in range(7)]
+                                + [(120 + n, "TicketRelay") for n in range(5)])
+        self.arrives(fake)
+        self.assertEqual(fake.merged(), [])
+
+    def test_an_account_counts_once_and_as_github_names_it(self):
+        fake = self.gathered(10)
+        fake.tickets[105]["issue"]["user"] = {"login": "Streamer0"}
+        self.arrives(fake)
+        self.assertEqual(fake.merged(), [], "the file names another account for it, but the ticket is streamer0's")
+
+    def test_a_closed_ticket_has_withdrawn_its_voice(self):
+        for closed in (100, 105):
+            fake = self.gathered(10)
+            fake.tickets[closed]["state"] = "CLOSED"
+            self.arrives(fake)
+            self.assertEqual(fake.merged(), [], closed)
+
+        # Opened again it counts again, and can be the one that was missing.
+        fake = self.gathered(11)
+        fake.tickets[105]["state"] = "CLOSED"
+        fake.tickets[105]["state"] = "OPEN"
+        self.looked_at(fake, fake.tickets[105]["issue"])
+        self.assertEqual((fake.merged(), fake.pushes), ([100], 0))
+
+    def test_eleven_others_are_enough_when_the_first_ticket_is_closed(self):
+        fake = self.gathered(11)
+        fake.tickets[100]["state"] = "CLOSED"
+        self.arrives(fake)
+        self.assertEqual((fake.merged(), fake.said(100)), ([100], []), "it was closed by hand, so nothing is said there")
+        self.assertEqual(fake.state(101), "CLOSED")
+
+    def test_other_words_for_the_same_text_keep_waiting(self):
+        fake = self.gathered(10).waits(150, "theotherone", [{"english": "Save", "suggestion": "Sichern"}])
+        self.arrives(fake)
+        self.assertEqual((fake.merged(), fake.waiting(), fake.state(150)), ([100], [150], "OPEN"))
+
+    def test_every_text_of_the_pull_request_needs_the_accounts(self):
+        fake = self.gathered(10, texts=[SAVE, CANCEL])
+        self.arrives(fake)
+        self.assertEqual(fake.merged(), [], "eleven ask for one of the two texts, ten for the other")
+        self.arrives(fake, texts=[SAVE, CANCEL])
+        self.assertEqual(fake.merged(), [100])
+
+    def test_a_ticket_that_waits_for_something_else_too_stays_open(self):
+        fake = self.gathered(10)
+        self.arrives(fake, texts=[SAVE, CANCEL])
+        self.assertEqual((fake.merged(), fake.waiting()), ([100], [42]))
+        self.assertEqual(fake.state(42), "OPEN")
+        self.assertIn("This ticket stays open: the rest of what it asks for still waits in #1042.", fake.said(42)[-1])
+        self.assertEqual(fake.state(101), "CLOSED")
+
+    def test_a_branch_written_to_since_it_was_read_is_left_to_whoever_did(self):
+        fake = self.gathered(10)
+        self.arrives(fake, texts=[CANCEL])
+        fake.moving.add("submission/100")
+        fake.waits(100, "first", voices=[(101 + n, "streamer%d" % n) for n in range(10)])
+        self.assertEqual(self.looked_at(fake, fake.tickets[101]["issue"]), 0)
+        self.assertEqual((fake.merged(), len(fake.merges_asked(100)), fake.state(101)), ([], 1, "OPEN"))
+        self.assertEqual(self.told_the_workflow(), "")
+
+    def test_a_pull_request_another_run_merged_meanwhile_is_no_failure(self):
+        fake = self.gathered(10)
+        fake.taken_meanwhile.add(1100)
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual(len(fake.merges_asked(100)), 1, "it is merged, so asking again would only wait for nothing")
+        self.assertEqual(fake.said(101), [], "the run that merged it tells its tickets")
+
+    def test_github_not_being_ready_to_merge_is_asked_again(self):
+        # After every push to a branch GitHub works out anew whether its pull request can be merged.
+        fake = self.gathered(10)
+        fake.refusals[1100] = ["gh: Pull Request is not mergeable (HTTP 405)", "gh: Base branch was modified. Review and "
+                               "try the merge again. (HTTP 405)"]
+        self.assertEqual(self.arrives(fake), 0)
+        self.assertEqual((fake.merged(), len(fake.merges_asked(100))), ([100], 3))
+
+        for refusal, asked in (("gh: Pull Request is not mergeable (HTTP 405)", s.MERGE_ATTEMPTS), ("gh: Forbidden (HTTP 403)", 1)):
+            fake = self.gathered(10)
+            fake.refusals[1100] = [refusal] * s.MERGE_ATTEMPTS
+            self.assertEqual(self.arrives(fake), 1, "the run says so")
+            self.assertEqual((fake.merged(), len(fake.merges_asked(100))), ([], asked), refusal)
+            self.assertEqual(fake.state(101), "OPEN")
+
+    def test_nothing_but_a_translation_is_ever_taken_up_this_way(self):
+        # Spam wording never gets as far as counting: a second ticket for an entry seconds it and opens no pull request.
+        issue = ticket("spam", spam_pairs("spamDomains: newsite"))
+        fake = FakeRepo()
+        fake.tickets[42] = {"issue": issue, "state": "OPEN", "comments": []}
+        self.run_main(issue, fake)
+        self.assertFalse(any(c[:2] == ["gh", "api"] for c in fake.calls))
+        self.assertIn("more than 10 different accounts", README)
+
+
+class ATranslationTheMaintainerDecides(TranslationHarness):
+    """Merging the one pull request accepts the wording for every ticket behind it. Closing it turns them all down."""
+
+    def test_merging_it_closes_every_ticket_behind_it(self):
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse"), (47, "athird")])
+        code, _, _ = self.run_event(fake.merged_by_hand(42), fake)
+        self.assertEqual((code, fake.merged()), (0, [42]))
+        self.assertIn("#1042 was merged, so this is accepted", fake.said(42)[-1])
+        for number in (43, 47):
+            self.assertIn("#1042 was merged, so the wording this ticket asks for is accepted: "
+                          "https://github.com/aaskjer/TwitchSentry/blob/submissions/translations/de/42.json", fake.said(number)[-1])
+            self.assertIn("a comment on #42 says when", fake.said(number)[-1])
+        self.assertEqual([fake.tickets[n].get("reason") for n in (42, 43, 47)], ["completed"] * 3)
+        self.assertEqual(self.told_the_workflow(), "", "a merge by hand starts the feed job by itself")
+
+    def test_one_that_waits_for_something_else_too_stays_open(self):
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse")]).waits(50, "athird", [CANCEL], voices=[(42, "somestreamer")])
+        fake.asks(42, texts=[SAVE, CANCEL])
+        self.run_event(fake.merged_by_hand(42), fake)
+        self.assertEqual([fake.state(n) for n in (42, 43, 50)], ["OPEN", "CLOSED", "OPEN"])
+        self.assertIn("still waits in #1050", fake.said(42)[-1])
+
+    def test_a_ticket_closed_by_hand_is_left_as_it_is(self):
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse")])
+        fake.tickets[42]["state"] = "CLOSED"
+        self.run_event(fake.merged_by_hand(42), fake)
+        self.assertEqual((fake.said(42), fake.state(43)), ([], "CLOSED"))
+
+    def test_closing_it_turns_every_ticket_behind_it_down(self):
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse"), (47, "athird")])
+        code, _, _ = self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual((code, fake.ticket_branches()), (0, []))
+        for number in (42, 43, 47):
+            self.assertEqual((fake.state(number), fake.tickets[number]["reason"]), ("CLOSED", "not planned"))
+            self.assertIn("The maintainer decided against this wording, so #1042 was closed without a merge.", fake.said(number)[-1])
+            self.assertIn("A different wording is welcome in a new ticket.", fake.said(number)[-1])
+
+        # So nothing is left that could carry the wording over the line later: whoever asks for it starts at one.
+        self.arrives(fake, 60, "afourth")
+        self.assertEqual((fake.waiting(), fake.counted(60)), ([60], []))
+
+    def test_one_turned_down_in_part_stays_open_for_the_rest(self):
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse")]).waits(43, "somebodyelse", [CANCEL])
+        self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual([fake.state(n) for n in (42, 43)], ["CLOSED", "OPEN"])
+        self.assertIn("This ticket stays open: the rest of what it asks for still waits in #1043.", fake.said(43)[-1])
+        self.assertNotIn("closed with it", fake.said(43)[-1])
+
+    def test_a_branch_deleted_along_with_closing_it_changes_nothing(self):
+        # The page of a closed pull request has a button for that. GitHub keeps the commit under the pull request.
+        fake = FakeRepo().waits(42, voices=[(43, "somebodyelse")])
+        event = fake.closed_by_hand(42)
+        del fake.branches["submission/42"]
+        code, _, _ = self.run_event(event, fake)
+        self.assertEqual((code, fake.state(42), fake.state(43)), (0, "CLOSED", "CLOSED"))
+
+
+class APullRequestClosedWithoutAMerge(WorkflowHarness):
+    """GitHub deletes a pull request's branch only when it is merged. One that is closed instead would leave its
+    submission/<ticket> branch in the repository for good."""
+
+    def test_its_branch_is_deleted_and_a_spam_or_language_ticket_left_as_it_is(self):
+        for kind, path in (("spam list", "spam/42.json"), ("language", "languages/nl.json")):
+            fake = FakeRepo().waits(42)
+            fake.pulls[1042]["files"] = {path: json.dumps({"type": kind, "issue": 42})}
+            code, _, _ = self.run_event(fake.closed_by_hand(42), fake)
+            self.assertEqual(code, 0)
+            self.assertEqual(fake.ticket_branches(), [])
+            self.assertEqual((fake.state(42), fake.said(42)), ("OPEN", []), "what to tell it is the maintainer's to say")
+
+    def test_its_branch_is_deleted_even_when_its_ticket_cannot_be_told(self):
+        fake = FakeRepo().waits(42)
+        fake.broken.add("issue list")
+        code, _, _ = self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual((code, fake.ticket_branches()), (1, []), "and the run says something went wrong")
+
+    def test_a_branch_an_earlier_run_left_behind_goes_with_it(self):
+        fake = FakeRepo().waits(42).waits(92)
+        fake.closed_by_hand(92)
+        self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual(fake.ticket_branches(), [])
+
+    def test_a_branch_in_use_stays(self):
+        fake = FakeRepo().waits(42).waits(43).waits(44).waits(45).waits(46)
+        # 43 waits. 44 was merged and GitHub has not deleted it. An edit pushed 45 again after it was closed. 46 was
+        # closed, and an edit has opened a new pull request from the same branch.
+        fake.pulls[1044]["state"] = "MERGED"
+        fake.closed_by_hand(45)
+        fake.commits["submission/45"] = "pushed-again"
+        fake.closed_by_hand(46)
+        fake.pulls[2046] = dict(fake.pulls[1046], state="OPEN")
+        self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual(fake.ticket_branches(), ["submission/43", "submission/44", "submission/45", "submission/46"])
+
+    def test_a_branch_that_is_no_tickets_is_never_touched(self):
+        fake = FakeRepo().waits(42)
+        fake.branches["submission/42/x"] = {}
+        fake.commits["submission/42/x"] = "commit-of-42"
+        fake.pulls[1500] = {"head": "submission/42/x", "state": "CLOSED", "sha": "commit-of-42", "path": ""}
+        self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual(fake.ticket_branches(), ["submission/42/x"])
+
+    def test_a_run_by_hand_deletes_what_is_left_over(self):
+        fake = FakeRepo().waits(92).waits(43)
+        fake.closed_by_hand(92)
+        code, _, _ = self.run_event({"inputs": {}}, fake, name="workflow_dispatch")
+        self.assertEqual((code, fake.ticket_branches()), (0, ["submission/43"]))
+
+    def test_with_nothing_left_over_it_asks_no_further(self):
+        fake = FakeRepo()
+        self.run_event({"inputs": {}}, fake, name="workflow_dispatch")
+        self.assertEqual([c[:2] for c in fake.calls], [["gh", "api"]])
+
+
+class TheWorkflowFile(unittest.TestCase):
+    """What the script counts on in .github/workflows/community-submissions.yml."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(REPO_ROOT, ".github", "workflows", "community-submissions.yml"), encoding="utf-8") as f:
+            cls.text = f.read()
+
+    def job(self, name):
+        return re.search(r"^  %s:\n(.*?)(?=^  \S|\Z)" % name, self.text, re.S | re.M).group(1)
+
+    def test_what_the_ticket_job_merged_itself_is_published_in_the_same_run(self):
+        self.assertIn("merged: ${{ steps.ticket.outputs.merged }}", self.job("submission"))
+        self.assertIn("id: ticket", self.job("submission"))
+        feed = self.job("feed")
+        self.assertIn("needs: [submission, accepted]", feed)
+        self.assertIn("needs.submission.outputs.merged == 'true'", feed)
+        self.assertIn("!cancelled()", feed, "it runs when the jobs it waits for were skipped, which is every time but one")
+
+    def test_a_pull_request_closed_without_a_merge_has_a_job_that_may_delete_its_branch(self):
+        rejected = self.job("rejected")
+        self.assertIn("github.event.pull_request.merged == false", rejected)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", rejected)
+        self.assertIn("contents: write", rejected)
+        self.assertIn("persist-credentials: false", rejected, "nothing of the pull request is checked out or run")
+
+        self.assertIn("issues: write", rejected, "it closes the translation tickets behind it")
+
+    def test_the_job_after_a_merge_by_hand_can_write_to_tickets_only(self):
+        accepted = self.job("accepted")
+        self.assertIn("contents: read", accepted)
+        self.assertIn("issues: write", accepted)
+        self.assertIn("pull-requests: read", accepted)
+
+    def test_a_translation_ticket_opened_again_is_looked_at_again(self):
+        self.assertIn("types: [opened, edited, reopened]", self.text)
+        self.assertIn("(github.event.action != 'reopened' || contains(github.event.issue.labels.*.name, 'share: translation'))",
+                      self.job("submission"))
 
 
 if __name__ == "__main__":

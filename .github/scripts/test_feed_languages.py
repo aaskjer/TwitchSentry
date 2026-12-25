@@ -171,6 +171,14 @@ class AFix(unittest.TestCase):
         self.assertEqual(record["texts"], {"Save": "Sichern"})
         self.assertEqual(record["versions"]["Language/de.json"], 17)
 
+    def test_the_tickets_counted_with_it_change_nothing(self):
+        # submission.py names every ticket that asked for the same in the file of the one that was merged.
+        counted = dict(fix(60, "de", [("Save", "Sichern")]), voices=[{"issue": 61, "by": "someoneelse", "texts": ["Save"]}])
+        outcome = f.publish_into(self.branch.root, [counted], NOW)
+        self.assertEqual([(r["issue"], r["texts"]) for r in outcome.records], [(60, {"Save": "Sichern"})])
+        self.assertEqual(self.branch.json("Language/de.json")["__version"], 17)
+        self.assertNotIn(61, [r["issue"] for r in self.branch.json("Language/applied.json")["tickets"]])
+
     def test_the_file_keeps_its_format(self):
         f.publish_into(self.branch.root, [fix(60, "de", [("Save", "Sichern")])], NOW)
         text = self.branch.text("Language/de.json")
