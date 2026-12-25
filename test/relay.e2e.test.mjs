@@ -349,6 +349,7 @@ test("a retraction takes one report back", async () => {
   assert.equal(b.spam.accounts[0].reports, 1);
   assert.equal(b.raw["spam.txt"], "");
   assert.equal(b.botwaves.accounts.length, 1, "the retraction named spam only");
+  assert.deepEqual(b.removed.removed, [{ id: "1001", at: "2026-09-21", why: "retracted" }], "it stood at two, so whoever banned it through the list lifts that");
 });
 
 test("a confirmed removal takes an account off at once and keeps its reporters out", async () => {
@@ -426,11 +427,19 @@ test("a removal of an account already off the list still reaches removed.json", 
   await publish(T0 + 16 * DAY + 315);
   assert.ok(!branch().spam.accounts.some(a => a.id === "1010"), "off the list again, the bans stay");
   const before = commitCount();
+  const version = branch().index.version;
   const r = await removal({ names: ["bot_ten"], issue: 78, by: "aaskjer" }, "removal-key", T0 + 16 * DAY + 320);
   assert.deepEqual(r.body.cleared, [{ id: "1010", login: "bot_ten" }], r.text);
   assert.equal(r.body.committed, true, r.text);
   assert.equal(commitCount(), before + 1);
   assert.ok(branch().removed.removed.some(x => x.id === "1010"), "the installs lift their bans from removed.json");
+  assert.deepEqual([r.body.version, branch().index.version], [version + 1, version + 1], "which they read only when the version moves, so it does");
+  assert.deepEqual(branch().changes.changes.filter(c => c.v === version + 1), [], "though no list changed");
+
+  const again = await removal({ names: ["bot_ten"], issue: 78, by: "aaskjer" }, "removal-key", T0 + 16 * DAY + 325);
+  assert.deepEqual(again.body.already, [{ id: "1010", login: "bot_ten" }], again.text);
+  await publish(T0 + 16 * DAY + 328);
+  assert.equal(branch().index.version, version + 1, "asking twice takes nothing off and moves nothing");
 });
 
 test("a failed Twitch check shows in health and the account waits for the next pass", async () => {
@@ -1153,4 +1162,85 @@ test("twenty language files a day is all the relay keeps, whoever sends them", a
   // It cost that installation none of its tickets, and the next day files are taken again.
   for (let i = 0; i < 10; i++) assert.equal((await ticket(ticketOf({ install }), { ip: "100.83.99.1", now: at + 2 * 3600 + i })).status, 200);
   assert.equal((await sendFile(fileAbout(), languageFile, { ip: "100.83.98.1", now: at + DAY })).status, 200);
+});
+
+// ---- bans to lift that nobody asked to lift ----
+
+const LIFT_DAY = T0 - (T0 % DAY) + 530 * DAY;
+const lifted = id => branch().removed.removed.find(x => x.id === id);
+const dayOf = seconds => iso(seconds).slice(0, 10);
+const asP = now => ({ asn: 64500, now });
+const asR = now => ({ ip: "198.18.2.1", asn: 64501, now });
+const takeBack = (who, id, opts) => call("POST", "/v1/retract", { install: who, version: "v3.2.0", retract: [{ id, category: "spam" }] }, opts);
+
+test("a report taken back lifts the bans it had confirmed, and the account stays findable for a removal", async () => {
+  const at = LIFT_DAY;
+  for (const [id, login] of [["6001", "lift_one"], ["6002", "lift_two"]]) {
+    user(id, login);
+    await reportAs(known.P, spamOf(id, login), asP(at));
+    await reportAs(known.R, spamOf(id, login), asR(at));
+  }
+  user("6003", "lift_three");
+  await reportAs(known.P, spamOf("6003", "lift_three"), asP(at));
+  await publish(at + 60);
+  let b = branch();
+  assert.deepEqual(["6001", "6002", "6003"].map(id => reportsOf(b.spam, id)), [2, 2, 1]);
+  assert.match(b.raw["spam.txt"], /^lift_one\nlift_two\n/m);
+  assert.doesNotMatch(b.raw["spam.txt"], /lift_three/);
+  assert.equal(lifted("6001"), undefined);
+
+  // One of two reporters takes its word back: the account stays listed and is no longer confirmed.
+  assert.equal((await takeBack(known.R, "6001", asR(at + 120))).body.retracted, 1);
+  assert.equal((await takeBack(known.P, "6003", asP(at + 120))).body.retracted, 1);
+  await publish(at + 180);
+  b = branch();
+  assert.deepEqual(["6001", "6002", "6003"].map(id => reportsOf(b.spam, id)), [1, 2, undefined]);
+  assert.deepEqual(lifted("6001"), { id: "6001", at: dayOf(at), why: "retracted" });
+  assert.equal(lifted("6002"), undefined, "still confirmed, still banned");
+  assert.equal(lifted("6003"), undefined, "one report never banned anybody");
+
+  // The other one follows, and the hourly clean-up forgets what nothing is reported about, but not an account
+  // installations may have banned.
+  assert.equal((await takeBack(known.P, "6001", asP(at + 240))).body.retracted, 1);
+  await publish(at + 300);
+  assert.equal(reportsOf(branch().spam, "6001"), undefined);
+  await publish(at + 2 * 3600);
+  const version = branch().index.version;
+  const r = await removal({ names: ["lift_one", "lift_three"], issue: 120, by: "lift-requester" }, "removal-key", at + 2 * 3600 + 60);
+  assert.deepEqual(r.body.cleared, [{ id: "6001", login: "lift_one" }], r.text);
+  assert.deepEqual(r.body.unlisted, ["lift_three"], "never confirmed, so nothing of it was kept");
+  assert.equal(branch().index.version, version + 1);
+  assert.deepEqual(lifted("6001"), { id: "6001", at: dayOf(at) }, "now removed on request");
+
+  // And as after any removal, two reporters no longer list it.
+  await reportAs(known.P, spamOf("6001", "lift_one"), asP(at + 2 * 3600 + 120));
+  await reportAs(known.R, spamOf("6001", "lift_one"), asR(at + 2 * 3600 + 120));
+  await publish(at + 2 * 3600 + 180);
+  assert.equal(reportsOf(branch().spam, "6001"), undefined);
+});
+
+test("an account Twitch comes to protect leaves the list and its bans are lifted", async () => {
+  const at = LIFT_DAY + DAY;
+  user("6011", "became_affiliate");
+  await reportAs(known.P, spamOf("6011", "became_affiliate"), asP(at));
+  await reportAs(known.R, spamOf("6011", "became_affiliate"), asR(at));
+  await publish(at + 60);
+  assert.equal(reportsOf(branch().spam, "6011"), 2);
+
+  user("6011", "became_affiliate", { broadcaster_type: "affiliate" });
+  await publish(at + 8 * DAY);
+  const b = branch();
+  assert.equal(reportsOf(b.spam, "6011"), undefined);
+  assert.equal(b.changes.changes.filter(c => c.id === "6011").at(-1).why, "protected");
+  assert.deepEqual(lifted("6011"), { id: "6011", at: dayOf(at + 8 * DAY), why: "protected" });
+});
+
+test("reports that only run out lift nothing", async () => {
+  const at = LIFT_DAY + 366 * DAY;
+  assert.equal(reportsOf(branch().spam, "6002"), 2);
+  await publish(at);
+  const b = branch();
+  assert.equal(reportsOf(b.spam, "6002"), undefined);
+  assert.equal(b.changes.changes.filter(c => c.id === "6002").at(-1).why, "dropped");
+  assert.equal(lifted("6002"), undefined);
 });

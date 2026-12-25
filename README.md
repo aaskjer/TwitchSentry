@@ -103,5 +103,12 @@ GitHub's own forms so the workflows read it as they read those, and marked with 
 - **A maintainer's confirmation is final for the reporters.** The label `botlist: confirmed` on the ticket sends
   `confirmed: true`: everything the ticket names comes off, uncounted, and the installations that reported those
   accounts, before this removal or an earlier one, are never counted for them again.
+- **A ban is lifted when what confirmed it is taken back.** An account that stood at `banFrom` and no longer does on
+  any list, because a reporter took its report back or Twitch now protects it, is entered in `removed.json` with
+  `why: retracted` or `why: protected`, and installations lift the bans they placed through the list. Reports that
+  ran out, a deleted account and one Twitch's facts stopped supporting lift nothing.
+- **Every removal moves `version`,** also one that changed no list: installations read `removed.json` only then.
+  An account that was confirmed keeps its row for a year after (table `confirmed`), so a removal still finds it
+  once its reports are gone.
 - Reports expire after a year; `changes.json` keeps a week.
 - Limits per hour: 120 requests and 3000 items per network, 2000 items per installation.

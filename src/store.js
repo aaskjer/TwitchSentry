@@ -26,7 +26,14 @@ const TABLES = [
   // Once: the installations that reported before the relay kept track of them are as old as their first report.
   "INSERT INTO installs (install, first_at) SELECT install, MIN(first_at) FROM reports WHERE NOT EXISTS (SELECT 1 FROM meta WHERE k = 'installs_from_reports') GROUP BY install ON CONFLICT(install) DO NOTHING",
   "INSERT INTO meta (k, v) VALUES ('installs_from_reports', '1') ON CONFLICT(k) DO NOTHING",
+  // A reporter took a report back: the next diff of the account reads this, since a report that ran out looks the same.
+  "CREATE TABLE IF NOT EXISTS retracted (account_id TEXT PRIMARY KEY, at INTEGER NOT NULL)",
+  // Accounts installations may have banned through the list: kept findable for a removal after their reports are gone.
+  "CREATE TABLE IF NOT EXISTS confirmed (account_id TEXT PRIMARY KEY, at INTEGER NOT NULL)",
 ];
+
+// removals.by of a ban lifted without a request; a colon is in no GitHub login.
+export const LIFT_BY = "relay:";
 
 // reports.net names who reported: the network operator with this prefix, or the bare hash of the address's network
 // where none is known (and in every row from before operators were counted). Only the first is a reporter of its own.
@@ -48,6 +55,8 @@ export function ensureSchema(db) {
 const META_DEFAULTS = {
   version: 0, pending_commit: 0, changes_since: 0, prune_at: 0, commit: "", commit_at: 0, error: "", twitch_error: "",
   ext_checked_at: 0, ext_want: "{}", ext_have: "{}", ext_error: "",
+  // Removals taken, and how many of them a version has told the installations about.
+  removals_n: 0, removals_seen: 0,
 };
 
 export async function readMeta(db) {
@@ -144,9 +153,13 @@ export async function recordReports(db, { install, net, now, items }) {
 
 export async function retractReports(db, { install, items }) {
   const rows = JSON.stringify(items.map(i => ({ id: i.id, category: i.category })));
-  const [deleted] = await db.batch([
-    db.prepare("DELETE FROM reports WHERE install = ?2 AND EXISTS (SELECT 1 FROM json_each(?1) AS j WHERE json_extract(j.value, '$.id') = reports.account_id AND (json_extract(j.value, '$.category') IS NULL OR json_extract(j.value, '$.category') = reports.category))")
-      .bind(rows, install),
+  const named = "install = ?2 AND EXISTS (SELECT 1 FROM json_each(?1) AS j WHERE json_extract(j.value, '$.id') = reports.account_id AND (json_extract(j.value, '$.category') IS NULL OR json_extract(j.value, '$.category') = reports.category))";
+  // Dated before the touch below, so the diff that reads the touch also clears this.
+  const at = Date.now();
+  const [, deleted] = await db.batch([
+    db.prepare(`INSERT INTO retracted (account_id, at) SELECT DISTINCT account_id, ?3 FROM reports WHERE ${named} ON CONFLICT(account_id) DO UPDATE SET at = excluded.at`)
+      .bind(rows, install, at),
+    db.prepare(`DELETE FROM reports WHERE ${named}`).bind(rows, install),
     touch(db, items.map(i => i.id)),
   ]);
   return deleted.meta.changes;
@@ -204,9 +217,16 @@ export async function removeAccounts(db, accounts, { now, issue, by, final }) {
     db.prepare("INSERT INTO removals (account_id, login, at, issue, by) SELECT json_extract(value, '$.id'), json_extract(value, '$.login'), ?2, ?3, ?4 FROM json_each(?1)")
       .bind(rows, now, issue, by),
     touch(db, accounts.map(a => a.id)),
-    // removed.json changes even when no list does (an account already off the list still has bans to lift).
+    // removed.json changes even when no list does (an account already off the list still has bans to lift), and
+    // installations read it only with a new version: the count tells the next pass that one is owed.
     writeMeta(db, { pending_commit: 1 }),
+    db.prepare("INSERT INTO meta (k, v) VALUES ('removals_n', '1') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(meta.v AS INTEGER) + 1 AS TEXT)"),
   ]);
+}
+
+// The version moves for removals that changed no list; taken counts the removals this version covers.
+export function noteRemovals(db, version, taken) {
+  return writeMeta(db, { version, removals_seen: taken, pending_commit: 1 }).run();
 }
 
 // An exempt account still marked ok is due at once, so it leaves the lists on the next pass.
@@ -247,20 +267,22 @@ function clusterCounts(db, ids, { clustered, knownDays }) {
     .bind(JSON.stringify(ids), JSON.stringify(clustered), JSON.stringify(knownDays));
 }
 
-// Everything one diff reads, in one round trip: {rows, previous, states, clusters}.
+// Everything one diff reads, in one round trip: {rows, previous, states, clusters, retracted}.
 export async function diffInputs(db, ids, establishedBefore, evidence) {
   const json = JSON.stringify(ids);
-  const [rows, previous, states, clusters] = await db.batch([
+  const [rows, previous, states, clusters, retracted] = await db.batch([
     desiredRows(db, ids, establishedBefore),
     db.prepare(`SELECT category, account_id AS id, login, reports, first_at, last_at, reasons FROM published WHERE account_id IN (${IDS})`).bind(json),
     db.prepare(`SELECT id, status, removed_at FROM accounts WHERE id IN (${IDS})`).bind(json),
     clusterCounts(db, ids, evidence),
+    db.prepare(`SELECT account_id FROM retracted WHERE account_id IN (${IDS})`).bind(json),
   ]);
   return {
     rows: rows.results,
     previous: previous.results,
     states: new Map(states.results.map(r => [r.id, r])),
     clusters: new Map(clusters.results.map(r => [r.category + ":" + r.day, r.n])),
+    retracted: new Set(retracted.results.map(r => r.account_id)),
   };
 }
 
@@ -296,8 +318,16 @@ export async function publishedRows(db, ids) {
 }
 
 // Writes one diff: the published table, the events and the touched rows it consumed.
-export function applyDiff(db, { desired, removedKeys, events, version, now, touchedIds, touchedUpTo }) {
+// lifts: {id, login, why} of bans to lift without a request; confirmed: ids at banFrom or more; ids: every account read.
+export function applyDiff(db, { desired, removedKeys, events, version, now, touchedIds, touchedUpTo, lifts = [], confirmed = [], ids = touchedIds }) {
   const stmts = [];
+  if (lifts.length)
+    stmts.push(db.prepare("INSERT INTO removals (account_id, login, at, issue, by) SELECT json_extract(value, '$.id'), json_extract(value, '$.login'), ?2, NULL, ?3 || json_extract(value, '$.why') FROM json_each(?1)")
+      .bind(JSON.stringify(lifts), now, LIFT_BY));
+  if (confirmed.length)
+    stmts.push(db.prepare("INSERT INTO confirmed (account_id, at) SELECT DISTINCT value, ?2 FROM json_each(?1) WHERE true ON CONFLICT(account_id) DO UPDATE SET at = excluded.at")
+      .bind(JSON.stringify(confirmed), now));
+  stmts.push(db.prepare(`DELETE FROM retracted WHERE account_id IN (${IDS}) AND at <= ?2`).bind(JSON.stringify(ids), touchedUpTo));
   if (desired.length)
     stmts.push(db.prepare("INSERT INTO published (category, account_id, login, reports, first_at, last_at, reasons) SELECT json_extract(value, '$.category'), json_extract(value, '$.id'), json_extract(value, '$.login'), json_extract(value, '$.reports'), json_extract(value, '$.first_at'), json_extract(value, '$.last_at'), json_extract(value, '$.reasons') FROM json_each(?1) WHERE true ON CONFLICT(category, account_id) DO UPDATE SET login = excluded.login, reports = excluded.reports, first_at = excluded.first_at, last_at = excluded.last_at, reasons = excluded.reasons")
       .bind(JSON.stringify(desired.map(r => ({ category: r.category, id: r.id, login: r.login, reports: r.reports, first_at: r.first_at, last_at: r.last_at, reasons: r.reasons || "" })))));
@@ -317,7 +347,8 @@ export async function eventsSince(db, version) {
 }
 
 export async function recentRemovals(db, since) {
-  const { results } = await db.prepare("SELECT account_id, MAX(at) AS at FROM removals WHERE at >= ?1 GROUP BY account_id ORDER BY at, account_id").bind(since).all();
+  // by comes from the row MAX(at) picked: SQLite fills a bare column from that row.
+  const { results } = await db.prepare("SELECT account_id, MAX(at) AS at, by FROM removals WHERE at >= ?1 GROUP BY account_id ORDER BY at, account_id").bind(since).all();
   return results;
 }
 
@@ -338,7 +369,9 @@ export async function prune(db, now, meta, { keepDays, changesDays, uploadDays, 
     db.prepare("DELETE FROM unconfirmed WHERE at < ?1").bind(keepFrom),
     db.prepare("DELETE FROM hits WHERE at < ?1").bind(now - 7200),
     db.prepare("DELETE FROM uploads WHERE at < ?1").bind(now - uploadDays * 86400),
-    db.prepare("DELETE FROM accounts WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM published WHERE published.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM touched WHERE touched.account_id = accounts.id)"),
+    // An account that was confirmed stays as long as a report would: a ban placed through the list outlives its reports.
+    db.prepare("DELETE FROM confirmed WHERE at < ?1").bind(keepFrom),
+    db.prepare("DELETE FROM accounts WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM published WHERE published.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM touched WHERE touched.account_id = accounts.id) AND NOT EXISTS (SELECT 1 FROM confirmed WHERE confirmed.account_id = accounts.id)"),
     db.prepare("DELETE FROM facts WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = facts.account_id)"),
     db.prepare("DELETE FROM installs WHERE first_at < ?1 AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.install = installs.install)").bind(keepFrom),
     writeMeta(db, { changes_since: since, prune_at: now }),

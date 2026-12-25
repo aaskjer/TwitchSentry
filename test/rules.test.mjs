@@ -4,7 +4,7 @@ import {
   parseReport, parseRetract, parseRemoval, networkOf, hashKey, constantTimeEqual, verdictOf,
   isPublishable, diff, whyGoneOf, buildFiles, compareIds, normaliseLogin, LIMITS,
   parseExternalList, nextExternal, withWitness, EXTERNAL_LISTS, EXTERNAL_REASON, EXEMPT_IDS,
-  factsOf, onKnownDay, isSupported, operatorOf, EVIDENCE,
+  factsOf, onKnownDay, isSupported, operatorOf, EVIDENCE, liftsOf,
 } from "../src/rules.js";
 
 const INSTALL = "3f2b8c1e-9d4a-4b7e-8a1c-2e5f6a7b8c9d";
@@ -222,6 +222,49 @@ test("the branch files: one list per category, txt only from banFrom, change log
   assert.match(files["README.md"], /issues\/new\?template=botlist-removal\.yml/);
   assert.match(files["README.md"], /CC0 1\.0/);
   for (const [name, text] of Object.entries(files)) if (text) assert.ok(text.endsWith("\n"), name + " ends with a newline");
+});
+
+test("removed.json says why a ban is lifted that nobody asked to lift", () => {
+  const now = Date.UTC(2026, 9, 8, 12, 0, 0) / 1000;
+  const files = buildFiles({
+    version: 9, now, changesSince: 3, repo: "aaskjer/TwitchSentry", form: "botlist-removal.yml", published: [], events: [],
+    removals: [
+      { account_id: "8", at: now - 86400, by: "aaskjer" },
+      { account_id: "9", at: now, by: "relay:retracted" },
+      { account_id: "10", at: now, by: "relay:protected" },
+      { account_id: "11", at: now, by: null },
+      { account_id: "12", at: now, by: "retracted" },
+    ],
+  });
+  assert.deepEqual(JSON.parse(files["removed.json"]).removed, [
+    { id: "8", at: "2026-10-07" },
+    { id: "9", at: "2026-10-08", why: "retracted" },
+    { id: "10", at: "2026-10-08", why: "protected" },
+    { id: "11", at: "2026-10-08" },
+    { id: "12", at: "2026-10-08" },
+  ], "a requester named like a reason is still a requester");
+  assert.match(files["README.md"], /`removed\.json`: ids whose bans are to be lifted/);
+  assert.match(files["README.md"], /Every new entry comes with a new `version`\./);
+});
+
+test("a ban is owed a lift when a retraction or Twitch takes an account under banFrom, and for nothing else", () => {
+  const row = (category, id, reports) => ({ category, id, login: "bot_" + id, reports });
+  const ok = new Map([["1", { status: "ok" }], ["2", { status: "ok" }], ["3", { status: "protected" }], ["4", { status: "gone" }],
+    ["5", { status: "ok" }], ["6", { status: "ok" }], ["7", { status: "ok" }]]);
+  const previous = [
+    row("spam", "1", 2), row("spam", "2", 2), row("spam", "3", 3), row("spam", "4", 2), row("spam", "5", 1),
+    row("spam", "6", 2), row("botwave", "6", 2), row("spam", "7", 2), row("lurkbot", "7", 2),
+  ];
+  const desired = [row("spam", "1", 1), row("spam", "6", 1), row("botwave", "6", 2)];
+  const retracted = new Set(["1", "5", "6", "7"]);
+  assert.deepEqual(liftsOf(previous, desired, ok, retracted), [
+    { id: "1", login: "bot_1", why: "retracted" },
+    { id: "3", login: "bot_3", why: "protected" },
+    { id: "7", login: "bot_7", why: "retracted" },
+  ]);
+  // 2: its reports ran out; 4: Twitch no longer has it; 5: never confirmed; 6: still confirmed on another list.
+  assert.deepEqual(liftsOf(previous, previous, ok, retracted), [], "nothing changed, nothing to lift");
+  assert.deepEqual(liftsOf([row("spam", "1", LIMITS.banFrom - 1)], [], ok, retracted), []);
 });
 
 test("an external list file is read one login per line", () => {

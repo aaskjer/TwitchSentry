@@ -1,7 +1,7 @@
 // One publish pass: check accounts with Twitch, turn touched accounts into events, write the branch.
 
 import { LIMITS, CATEGORIES, EXEMPT_IDS, EVIDENCE, diff, isPublishable, isSupported, factsOf, withWitness, keyOf, whyGoneOf, verdictOf,
-  buildFiles } from "./rules.js";
+  liftsOf, buildFiles } from "./rules.js";
 import * as store from "./store.js";
 import { getUsers, twitchConfigured } from "./twitch.js";
 import { commitFiles } from "./github.js";
@@ -69,7 +69,7 @@ async function diffTouched(db, version, now) {
   const own = touched.map(t => t.account_id);
   const upTo = Math.max(...touched.map(t => t.at));
   const ids = [...new Set([...own, ...await store.dayMates(db, own, EVIDENCE)])];
-  const { rows, previous, states, clusters } = await store.diffInputs(db, ids, now - LIMITS.installDays * 86400, EVIDENCE);
+  const { rows, previous, states, clusters, retracted } = await store.diffInputs(db, ids, now - LIMITS.installDays * 86400, EVIDENCE);
   const desired = rows
     .filter(r => isSupported(r.category, r, clusters.get(r.category + ":" + r.day) ?? 0, r.first_at))
     .map(withWitness)
@@ -78,7 +78,10 @@ async function diffTouched(db, version, now) {
   const kept = new Set(desired.map(r => keyOf(r.category, r.id)));
   const removedKeys = previous.map(r => keyOf(r.category, r.id)).filter(k => !kept.has(k));
   const next = events.length ? version + 1 : version;
-  await store.applyDiff(db, { desired, removedKeys, events, version: next, now, touchedIds: own, touchedUpTo: upTo });
+  // Leaving banFrom always changes a list, so the entry removed.json gains for it comes with this diff's version.
+  const lifts = liftsOf(previous, desired, states, retracted);
+  const confirmed = [...new Set(desired.filter(r => r.reports >= LIMITS.banFrom).map(r => r.id))];
+  await store.applyDiff(db, { desired, removedKeys, events, version: next, now, touchedIds: own, touchedUpTo: upTo, lifts, confirmed, ids });
   return { events, version: next, drained: touched.length < TOUCHED_PER_ROUND };
 }
 
@@ -125,7 +128,14 @@ export async function publish(env, { force = false, now = Math.floor(Date.now() 
       if (r.drained) break;
     }
 
-    const due = events.length > 0 || meta.pending_commit === 1 || !meta.commit || force;
+    // Installations read removed.json only when the version moves, so a removal that changed no list moves it too.
+    const removalsOwed = meta.removals_n > meta.removals_seen;
+    if (removalsOwed) {
+      if (version === meta.version) version += 1;
+      await store.noteRemovals(db, version, meta.removals_n);
+    }
+
+    const due = events.length > 0 || removalsOwed || meta.pending_commit === 1 || !meta.commit || force;
     if (!due) return { ok: true, changed: false, version, verified, external };
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || !env.GITHUB_BRANCH) {
       await store.writeMeta(db, { error: "GitHub is not configured" }).run();
