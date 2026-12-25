@@ -353,6 +353,21 @@ export function whyGoneOf(account, row) {
   return "dropped";
 }
 
+// Bans placed through the list that are owed a lift without anyone asking: the account stood at banFrom and no
+// longer does on any list, because a reporter took a report back or Twitch now protects it. Reports that ran out,
+// an account Twitch no longer has and one Twitch's facts stopped supporting lift nothing.
+// previous and desired are published rows; states: id -> {status}; retracted: ids a reporter took a report back for.
+export function liftsOf(previous, desired, states, retracted) {
+  const stillConfirmed = new Set(desired.filter(r => r.reports >= LIMITS.banFrom).map(r => r.id));
+  const lifts = new Map();
+  for (const row of previous) {
+    if (row.reports < LIMITS.banFrom || stillConfirmed.has(row.id) || lifts.has(row.id)) continue;
+    const why = states.get(row.id)?.status === "protected" ? "protected" : retracted.has(row.id) ? "retracted" : null;
+    if (why) lifts.set(row.id, { id: row.id, login: row.login, why });
+  }
+  return [...lifts.values()];
+}
+
 export function compareIds(a, b) {
   return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 }
@@ -369,7 +384,11 @@ function json(value) {
   return JSON.stringify(value, null, 1) + "\n";
 }
 
-// published rows: {category, id, login, reports, first_at, last_at, reasons}; events: {version, at, op, ...}.
+// Why removed.json names an id nobody asked to remove; a removal on request carries none.
+const LIFT_WHY = { "relay:retracted": "retracted", "relay:protected": "protected" };
+
+// published rows: {category, id, login, reports, first_at, last_at, reasons}; events: {version, at, op, ...};
+// removals: {account_id, at, by}.
 export function buildFiles({ version, now, published, events, changesSince, removals, repo, form, external = null }) {
   const files = {};
   const lists = {};
@@ -400,7 +419,7 @@ export function buildFiles({ version, now, published, events, changesSince, remo
   });
   files["removed.json"] = json({
     schema: SCHEMA, version,
-    removed: removals.map(r => ({ id: r.account_id, at: day(r.at) })),
+    removed: removals.map(r => ({ id: r.account_id, at: day(r.at), ...(LIFT_WHY[r.by] ? { why: LIFT_WHY[r.by] } : {}) })),
   });
   files["index.json"] = json({
     schema: SCHEMA, version, updated: stamp(now), banFrom: LIMITS.banFrom, lists,
@@ -482,7 +501,9 @@ A report is one installation's word, so the relay holds it against what Twitch i
 - \`changes.json\`: every change since version \`since\`, oldest first (\`add\`, \`update\`, \`remove\` with
   \`why\`: \`removed\` on request, \`gone\` from Twitch, \`protected\`, \`dropped\` when its reports were
   retracted or expired, or Twitch no longer supports them). A reader at \`since\` or later can catch up from this file alone.
-- \`removed.json\`: ids removed on request in the last ${LIMITS.keepDays} days.
+- \`removed.json\`: ids whose bans are to be lifted, from the last ${LIMITS.keepDays} days: accounts removed on request,
+  and with a \`why\` accounts that were confirmed and no longer are, because a reporter took its report back
+  (\`retracted\`) or Twitch now protects the account (\`protected\`). Every new entry comes with a new \`version\`.
 
 Partners, affiliates, Twitch staff, well-known service bots and the maintainer's test account are never
 listed. Neither the reporting channels nor any chat message are published.
