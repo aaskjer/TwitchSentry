@@ -10,7 +10,11 @@ Spam wording, translation fixes and complete language files streamers shared fro
 
 **Published** means: the share workflow puts the accepted text into the language files on the [`feed` branch](https://github.com/aaskjer/TwitchSentry/tree/feed), which every installation reads, and says so on the ticket. Language/applied.json there lists every ticket it published.
 
-**How a file gets here:** the share form fills a ticket in, the ticket becomes a pull request into this branch, and merging it takes the submission up and closes the ticket. Editing the ticket updates its pull request; a ticket with a mistake in it is answered with what to correct instead.
+**How a file gets here:** the share form fills a ticket in, the ticket becomes a pull request into this branch, and merging it takes the submission up and closes the ticket. Editing the ticket updates its pull request; a ticket with a mistake in it is answered with what to correct instead. A pull request that is closed instead takes nothing up.
+
+**One pull request per wording:** a translation ticket that asks for what another one proposes already, in the same words, is counted in that one's pull request instead of opening its own. The file names every ticket and account behind it under `voices`, so who asked for what stays on record. Merging the pull request closes all of them, and closing it turns all of them down.
+
+**Taken up without a merge:** one thing only, a translation fix that more than 10 different accounts ask for in the same words. Tickets sent without a GitHub account count as one account together.
 
 **Examples:** a file that opens with an `__example` field is test data from trying the share forms out, kept as an example. It is not a submission, and nothing takes it up.
 
