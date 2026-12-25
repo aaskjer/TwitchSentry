@@ -1,0 +1,14 @@
+{
+  "type": "translation",
+  "issue": 99,
+  "submittedBy": "TicketRelay",
+  "submittedAt": "2026-12-25T22:25:54Z",
+  "language": "de",
+  "texts": [
+    {
+      "english": "HELP",
+      "current": "HILFE",
+      "suggestion": "Test"
+    }
+  ]
+}
