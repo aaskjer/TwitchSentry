@@ -43,7 +43,9 @@ A report is one installation's word, so the relay holds it against what Twitch i
 - `changes.json`: every change since version `since`, oldest first (`add`, `update`, `remove` with
   `why`: `removed` on request, `gone` from Twitch, `protected`, `dropped` when its reports were
   retracted or expired, or Twitch no longer supports them). A reader at `since` or later can catch up from this file alone.
-- `removed.json`: ids removed on request in the last 365 days.
+- `removed.json`: ids whose bans are to be lifted, from the last 365 days: accounts removed on request,
+  and with a `why` accounts that were confirmed and no longer are, because a reporter took its report back
+  (`retracted`) or Twitch now protects the account (`protected`). Every new entry comes with a new `version`.
 
 Partners, affiliates, Twitch staff, well-known service bots and the maintainer's test account are never
 listed. Neither the reporting channels nor any chat message are published.

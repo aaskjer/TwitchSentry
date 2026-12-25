@@ -1,8 +1,19 @@
 {
  "schema": 1,
- "version": 67,
- "updated": "2026-12-24T17:44:38Z",
+ "version": 68,
+ "updated": "2026-12-25T17:02:38Z",
  "category": "spam",
  "banFrom": 2,
- "accounts": []
+ "accounts": [
+  {
+   "id": "1619676055",
+   "login": "anteriornovelkqmwzgn5ygah",
+   "reports": 1,
+   "first": "2026-12-25",
+   "last": "2026-12-25",
+   "reasons": [
+    "strong_keyword"
+   ]
+  }
+ ]
 }
