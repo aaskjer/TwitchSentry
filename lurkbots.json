@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 69,
- "updated": "2026-12-25T17:12:38Z",
+ "version": 70,
+ "updated": "2026-12-25T18:02:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -231,6 +231,16 @@
    "reports": 1,
    "first": "2026-10-17",
    "last": "2026-10-17",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076701153",
+   "login": "kezrz35",
+   "reports": 1,
+   "first": "2026-12-25",
+   "last": "2026-12-25",
    "reasons": [
     "known_day"
    ]

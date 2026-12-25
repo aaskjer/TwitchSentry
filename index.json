@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 69,
- "updated": "2026-12-25T17:12:38Z",
+ "version": 70,
+ "updated": "2026-12-25T18:02:38Z",
  "banFrom": 2,
  "lists": {
   "spam": {
@@ -13,7 +13,7 @@
   "lurkbot": {
    "file": "lurkbots.json",
    "text": "lurkbots.txt",
-   "count": 48,
+   "count": 49,
    "confirmed": 0
   },
   "botwave": {
