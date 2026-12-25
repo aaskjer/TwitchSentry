@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 71,
- "updated": "2026-12-25T18:44:38Z",
+ "version": 72,
+ "updated": "2026-12-25T19:08:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -361,6 +361,16 @@
    "reports": 1,
    "first": "2026-11-20",
    "last": "2026-11-20",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076704571",
+   "login": "tlbaz15",
+   "reports": 1,
+   "first": "2026-12-25",
+   "last": "2026-12-25",
    "reasons": [
     "known_day"
    ]
