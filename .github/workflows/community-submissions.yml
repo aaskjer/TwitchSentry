@@ -15,9 +15,9 @@ on:
   issues:
     types: [opened, edited, reopened]
   # GitHub only closes the ticket a pull request names when the pull request goes into main, so a merge into
-  # the submissions branch closes its tickets from here. One closed without a merge has its branch deleted from
-  # here, and the translation tickets behind it closed. pull_request_target always runs this file as main has it,
-  # whichever branch the pull request went into, and nothing from the pull request is checked out or run.
+  # the submissions branch closes its tickets from here. One closed without a merge has its tickets closed and its
+  # branch deleted from here. pull_request_target always runs this file as main has it, whichever branch the pull
+  # request went into, and nothing from the pull request is checked out or run.
   pull_request_target:
     types: [closed]
     branches: [submissions]
@@ -89,8 +89,8 @@ jobs:
         run: python3 .github/scripts/submission.py
 
   # GitHub deletes a pull request's branch only when it is merged. One that is closed instead leaves its
-  # submission/<ticket> branch behind, and this deletes it, with any an earlier run missed. For a translation it
-  # also closes every ticket that asked for the wording.
+  # submission/<ticket> branch behind, and this deletes it, with any an earlier run missed. It also closes the
+  # ticket, and for a translation every ticket that asked for the wording.
   rejected:
     if: >-
       github.event_name == 'workflow_dispatch' || (

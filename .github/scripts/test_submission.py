@@ -1472,11 +1472,12 @@ class AMergedSubmission(WorkflowHarness):
         self.assertIn("A file for a community language goes into the language files on the `feed` branch", body)
         self.assertIn("waits for the maintainer", body)
 
-    def test_closing_it_without_merging_leaves_the_ticket_open(self):
-        # A translation's tickets are closed with it: see ATranslationTheMaintainerDecides.
-        code, rec, _ = self.closed(self.pull(merged=False), [("gh api repos", (0, "[]"))])
+    def test_closing_it_without_merging_closes_its_ticket_as_not_planned(self):
+        # More of it in APullRequestClosedWithoutAMerge.
+        code, rec, _ = self.closed(self.pull(merged=False), [("gh api repos", (0, "[]")), ("gh issue view", (0, OPEN_SPAM_TICKET))])
         self.assertEqual(code, 0)
-        self.assertFalse(any(c[:2] == ["gh", "issue"] for c in rec.calls), "what to tell the ticket is the maintainer's to say")
+        self.assertEqual([c[3:] for c in rec.calls if c[:3] == ["gh", "issue", "close"]],
+                         [["42", "--repo", "aaskjer/TwitchSentry", "--reason", "not planned"]])
 
     def test_only_a_branch_of_this_workflow_merged_into_submissions_counts(self):
         for merged in (True, False):
@@ -1524,6 +1525,8 @@ class FakeRepo:
         self.before_pull = {}
         # Calls to gh that GitHub answers with an error, such as "issue list".
         self.broken = set()
+        # Tickets the maintainer deleted.
+        self.deleted = set()
         self.pushes = 0
 
     def asks(self, number, login="somestreamer", texts=None, relayed=False):
@@ -1554,6 +1557,18 @@ class FakeRepo:
         self.pulls[1000 + number] = {"head": branch, "state": "OPEN", "sha": self.commits[branch], "path": path,
                                      "title": "Translation (de) from #%d" % number, "files": self.branches[branch],
                                      "body": s.with_voices("Merging this accepts it.", document)}
+        return self
+
+    def waits_with(self, kind, number):
+        """A ticket with spam wording or a language file, with its pull request open."""
+        self.waits(number)
+        issue = ticket(kind, spam_pairs("spamDomains: newsite") if kind == "spam" else language_pairs(), number)
+        self.tickets[number]["issue"] = issue
+        path = "spam/%d.json" % number if kind == "spam" else "languages/nl.json"
+        files = dict(self.branches["submissions"], **{path: json.dumps(
+            {"type": "spam list" if kind == "spam" else "language", "issue": number})})
+        self.branches["submission/%d" % number] = files
+        self.pulls[1000 + number].update(files=files, path=path)
         return self
 
     def document(self, number):
@@ -1651,6 +1666,8 @@ class FakeRepo:
                 for n, t in sorted(self.tickets.items())
                 if t["state"] == "OPEN" and any(label["name"] == value("--label") for label in t["issue"]["labels"])]), ""
         if what == ["issue", "view"]:
+            if int(args[3]) in self.deleted:
+                return 1, "", "GraphQL: Could not resolve to an issue or pull request with the number of %s. (repository.issue)" % args[3]
             seen = self.tickets[int(args[3])]
             return 0, json.dumps({"state": seen["state"], "labels": seen["issue"]["labels"]}), ""
         if what == ["issue", "comment"]:
@@ -2155,14 +2172,52 @@ class APullRequestClosedWithoutAMerge(WorkflowHarness):
     """GitHub deletes a pull request's branch only when it is merged. One that is closed instead would leave its
     submission/<ticket> branch in the repository for good."""
 
-    def test_its_branch_is_deleted_and_a_spam_or_language_ticket_left_as_it_is(self):
-        for kind, path in (("spam list", "spam/42.json"), ("language", "languages/nl.json")):
-            fake = FakeRepo().waits(42)
-            fake.pulls[1042]["files"] = {path: json.dumps({"type": kind, "issue": 42})}
+    def test_its_branch_is_deleted_and_its_ticket_closed_with_an_answer(self):
+        for kind, against, instead in (("spam", "taking these entries up", "Other entries are welcome"),
+                                       ("language", "taking this language file up", "A reworked file is welcome")):
+            fake = FakeRepo().waits_with(kind, 42).waits_with(kind, 43)
             code, _, _ = self.run_event(fake.closed_by_hand(42), fake)
-            self.assertEqual(code, 0)
-            self.assertEqual(fake.ticket_branches(), [])
-            self.assertEqual((fake.state(42), fake.said(42)), ("OPEN", []), "what to tell it is the maintainer's to say")
+            self.assertEqual((code, fake.ticket_branches()), (0, ["submission/43"]))
+            self.assertEqual((fake.state(42), fake.tickets[42]["reason"]), ("CLOSED", "not planned"))
+            self.assertEqual(len(fake.said(42)), 1)
+            self.assertIn("The maintainer decided against %s, so #1042 was closed without a merge." % against, fake.said(42)[0])
+            self.assertIn("This ticket is closed with it. %s in a new ticket." % instead, fake.said(42)[0])
+            self.assertEqual((fake.state(43), fake.said(43)), ("OPEN", []), "nobody else hears of it")
+
+    def test_a_ticket_closed_by_hand_or_of_another_kind_is_left_as_it_is(self):
+        fake = FakeRepo().waits_with("spam", 42).waits_with("language", 43)
+        fake.tickets[42]["state"] = "CLOSED"
+        fake.tickets[43]["issue"]["labels"] = [{"name": "bug"}]
+        for number in (42, 43):
+            code, _, _ = self.run_event(fake.closed_by_hand(number), fake)
+            self.assertEqual((code, fake.said(number)), (0, []))
+        self.assertEqual((fake.state(43), fake.ticket_branches()), ("OPEN", []))
+
+    def test_a_pull_request_opened_again_meanwhile_turns_nobody_down(self):
+        for kind in ("spam", "language", "translation"):
+            fake = FakeRepo()
+            fake.waits(42, voices=[(43, "somebodyelse")]) if kind == "translation" else fake.waits_with(kind, 42)
+            event = fake.closed_by_hand(42)
+            fake.pulls[1042]["state"] = "OPEN"
+            code, _, _ = self.run_event(event, fake)
+            self.assertEqual((code, fake.ticket_branches()), (0, ["submission/42"]), kind)
+            self.assertEqual({(t["state"], len(t["comments"])) for t in fake.tickets.values()}, {("OPEN", 0)}, kind)
+
+    def test_what_an_edit_has_put_forward_since_is_not_turned_down_with_it(self):
+        fake = FakeRepo().waits_with("language", 42)
+        event = fake.closed_by_hand(42)
+        fake.pulls[2042] = dict(fake.pulls[1042], state="OPEN")
+        code, _, _ = self.run_event(event, fake)
+        self.assertEqual((code, fake.state(42), fake.said(42), fake.ticket_branches()), (0, "OPEN", [], ["submission/42"]))
+
+    def test_a_deleted_ticket_is_no_failure_but_an_error_of_github_is(self):
+        fake = FakeRepo().waits_with("language", 42).waits_with("spam", 43)
+        fake.deleted.add(42)
+        code, _, _ = self.run_event(fake.closed_by_hand(42), fake)
+        self.assertEqual((code, fake.ticket_branches()), (0, ["submission/43"]))
+        fake.broken.add("issue view")
+        code, _, _ = self.run_event(fake.closed_by_hand(43), fake)
+        self.assertEqual((code, fake.ticket_branches(), fake.state(43)), (1, [], "OPEN"))
 
     def test_its_branch_is_deleted_even_when_its_ticket_cannot_be_told(self):
         fake = FakeRepo().waits(42)
@@ -2234,7 +2289,7 @@ class TheWorkflowFile(unittest.TestCase):
         self.assertIn("contents: write", rejected)
         self.assertIn("persist-credentials: false", rejected, "nothing of the pull request is checked out or run")
 
-        self.assertIn("issues: write", rejected, "it closes the translation tickets behind it")
+        self.assertIn("issues: write", rejected, "it closes the tickets behind it")
 
     def test_the_job_after_a_merge_by_hand_can_write_to_tickets_only(self):
         accepted = self.job("accepted")
