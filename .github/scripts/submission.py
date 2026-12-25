@@ -8,8 +8,8 @@ relay, which files the same ticket for whoever has no GitHub account (Relay/src/
 
 Spam wording and translations become one file in a pull request into the submissions branch. Merging it
 accepts the submission, and this script closes the ticket then, because GitHub only acts on "Closes #N"
-in a pull request into main. Closing it instead takes nothing up, and the script deletes the ticket's
-branch.
+in a pull request into main. Closing it instead takes nothing up: the script closes the ticket with an
+answer that says so, and deletes its branch.
 
 A translation is proposed once: the first ticket that asks for a wording gets the pull request, and
 every other account's ticket in the same words is written into that ticket's file as one more asking
@@ -1204,10 +1204,16 @@ def accepted_comment(kind, number, pull, repo, path=None, by_voices=False, count
     return "\n".join([opening, "", next_step] + still_open(others))
 
 
-def rejected_comment(pull, others=()):
-    return "\n".join(["Thank you for taking the time. The maintainer decided against this wording, so #%d was closed "
-                      "without a merge." % pull["number"]]
-                     + (still_open(others) or ["", "This ticket is closed with it. A different wording is welcome in a new ticket."]))
+def rejected_comment(kind, pull, others=()):
+    """What a ticket is told that was turned down. Why is the maintainer's to add, so nothing is guessed at here."""
+    what, instead = {
+        "translation": ("this wording", "A different wording is welcome in a new ticket."),
+        "spam": ("taking these entries up", "Other entries are welcome in a new ticket."),
+        "language": ("taking this language file up", "A reworked file is welcome in a new ticket."),
+    }[kind]
+    return "\n".join(["Thank you for taking the time. The maintainer decided against %s, so #%d was closed without a "
+                      "merge." % (what, pull["number"])]
+                     + (still_open(others) or ["", "This ticket is closed with it. " + instead]))
 
 
 def still_open(others):
@@ -1732,7 +1738,7 @@ def settle(repo, lead, pull, document, path=None, accepted=True, by_voices=False
         try:
             comment(repo, ticket, accepted_comment("translation", lead, pull, repo, path, by_voices,
                                                    None if ticket == lead else lead, others)
-                    if accepted else rejected_comment(pull, others))
+                    if accepted else rejected_comment("translation", pull, others))
             if not others:
                 run(["gh", "issue", "close", str(ticket), "--repo", repo,
                      "--reason", "completed" if accepted else "not planned"])
@@ -1744,16 +1750,36 @@ def settle(repo, lead, pull, document, path=None, accepted=True, by_voices=False
 
 
 def turn_down(repo, lead, pull):
-    """Closes every ticket behind a translation whose pull request was closed without a merge. The pull request
-    keeps its last commit under a ref of its own, whatever has become of the branch."""
+    """Closes the ticket whose pull request was closed without a merge, and for a translation every ticket
+    counted there too. The pull request keeps its last commit under a ref of its own, whatever has become of
+    the branch."""
     ref = "pull/%d" % pull["number"]
     run(["git", "fetch", "origin", "+refs/%s/head:refs/remotes/origin/%s" % (ref, ref)])
     _, document = waiting_document("origin/" + ref, lead)
-    if document is None or document.get("type") != "translation":
-        # Whether to close a ticket with spam wording or a language file, and with what words, is the
-        # maintainer's to say.
+    translation = document is not None and document.get("type") == "translation"
+    again = ticket_pulls(repo, check=True).get(lead)
+    if again is not None and (again["number"] == pull["number"] or not translation):
+        # Opened again since, or an edit has opened a new one: nothing is decided about it yet.
+        print("#%d waits in #%d - left as it is." % (lead, again["number"]))
         return 0
-    return settle(repo, lead, pull, document, accepted=False)
+    if translation:
+        return settle(repo, lead, pull, document, accepted=False)
+
+    viewed = run(["gh", "issue", "view", str(lead), "--repo", repo, "--json", "state,labels"], check=False)
+    if viewed.returncode != 0:
+        if "could not resolve to an issue" in (viewed.stderr or "").lower():
+            print("#%d is deleted - nobody to tell." % lead)
+            return 0
+        raise subprocess.CalledProcessError(viewed.returncode, ["gh", "issue", "view"], stderr=viewed.stderr)
+    ticket = json.loads(viewed.stdout or "{}")
+    kind = kind_of(ticket)
+    if kind not in ("spam", "language") or ticket.get("state") != "OPEN":
+        print("#%d is closed already, or no spam or language ticket - left as it is." % lead)
+        return 0
+    comment(repo, lead, rejected_comment(kind, pull))
+    run(["gh", "issue", "close", str(lead), "--repo", repo, "--reason", "not planned"])
+    print("Ticket #%d is turned down and closed." % lead)
+    return 0
 
 
 def drop_rejected(repo):
@@ -2017,7 +2043,7 @@ def submissions_readme(repo):
         "**How a file gets here:** the share form fills a ticket in, the ticket becomes a pull request into this "
         "branch, and merging it takes the submission up and closes the ticket. Editing the ticket updates its pull "
         "request; a ticket with a mistake in it is answered with what to correct instead. A pull request that is "
-        "closed instead takes nothing up.", "",
+        "closed instead takes nothing up, and closes the ticket too.", "",
         "**One pull request per wording:** a translation ticket that asks for what another one proposes already, in "
         "the same words, is counted in that one's pull request instead of opening its own. The file names every "
         "ticket and account behind it under `voices`, so who asked for what stays on record. Merging the pull request "
