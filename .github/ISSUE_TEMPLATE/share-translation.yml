@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **A pull request is opened for this automatically,** into the [`submissions` branch](https://github.com/aaskjer/TwitchSentry/tree/submissions). Once it is merged, the fix goes into the language files on the [`feed` branch](https://github.com/aaskjer/TwitchSentry/tree/feed), which every install reads, and this ticket is closed.
+        **A pull request is opened for this automatically,** into the [`submissions` branch](https://github.com/aaskjer/TwitchSentry/tree/submissions). Once it is merged, the fix goes into the language files on the [`feed` branch](https://github.com/aaskjer/TwitchSentry/tree/feed), which every install reads, and this ticket is closed. When another ticket proposes the same wording already, yours is counted in its pull request instead. A wording that more than ten different accounts ask for is merged without waiting for the maintainer.
 
         The easiest way is the settings window: ☰ → *Change Language*, *Improve This Translation...*, or a right-click on the text itself. There you change as many texts as you like, page by page, and send them in one go. To type one in here instead, switch the settings window to English with ☰ → *Change Language* and copy the English text exactly, line breaks included. For a chat message, [`Language/Chat/en.json`](https://github.com/aaskjer/TwitchSentry/blob/main/Language/Chat/en.json) has every English original.
 

@@ -13,14 +13,16 @@ name: Community submissions
 
 on:
   issues:
-    types: [opened, edited]
+    types: [opened, edited, reopened]
   # GitHub only closes the ticket a pull request names when the pull request goes into main, so a merge into
-  # the submissions branch closes it from here. pull_request_target always runs this file as main has it,
+  # the submissions branch closes its tickets from here. One closed without a merge has its branch deleted from
+  # here, and the translation tickets behind it closed. pull_request_target always runs this file as main has it,
   # whichever branch the pull request went into, and nothing from the pull request is checked out or run.
   pull_request_target:
     types: [closed]
     branches: [submissions]
-  # Publishes whatever accepted language submission the feed branch does not have yet.
+  # Publishes whatever accepted language submission the feed branch does not have yet, and deletes whatever
+  # branch a pull request closed without a merge left behind.
   workflow_dispatch:
 
 permissions:
@@ -34,18 +36,27 @@ concurrency:
 
 jobs:
   submission:
+    # A closed translation ticket counts for nothing, so one that is opened again is looked at again. For the other
+    # kinds nothing changes with that.
     if: >-
-      github.event_name == 'issues' && github.event.issue.state == 'open' && (
+      github.event_name == 'issues' && github.event.issue.state == 'open' &&
+      (github.event.action != 'reopened' || contains(github.event.issue.labels.*.name, 'share: translation')) && (
       contains(github.event.issue.labels.*.name, 'share: spam list') ||
       contains(github.event.issue.labels.*.name, 'share: profile') ||
       contains(github.event.issue.labels.*.name, 'share: translation') ||
       contains(github.event.issue.labels.*.name, 'share: language'))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # A translation ticket that asks for what another one proposes already is counted in that one's pull request,
+    # and once more than ten accounts ask for the same, this job merges it itself.
+    # GitHub starts no run for what a workflow's own token merges, so the feed job below is told.
+    outputs:
+      merged: ${{ steps.ticket.outputs.merged }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Handle the ticket
+        id: ticket
         env:
           GH_TOKEN: ${{ github.token }}
           # Reads a language file the relay keeps for a ticket sent without a GitHub account. The script sends
@@ -60,7 +71,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'submission/') &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
@@ -72,7 +83,34 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Close the accepted ticket
+      - name: Close the accepted tickets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/submission.py
+
+  # GitHub deletes a pull request's branch only when it is merged. One that is closed instead leaves its
+  # submission/<ticket> branch behind, and this deletes it, with any an earlier run missed. For a translation it
+  # also closes every ticket that asked for the wording.
+  rejected:
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+      github.event_name == 'pull_request_target' && github.event.pull_request.merged == false &&
+      github.event.pull_request.base.ref == 'submissions' &&
+      startsWith(github.event.pull_request.head.ref, 'submission/') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      # main as it is, never the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Clean up after a pull request closed without a merge
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/submission.py
@@ -81,14 +119,17 @@ jobs:
   # complete file of a community language becomes that language's file. One run at a time: each catches up on every
   # accepted ticket the branch does not have yet, so a run GitHub drops while another waits loses nothing. What is
   # published comes from the submissions branch, which only merged pull requests change; nothing from a pull request is
-  # checked out or run.
+  # checked out or run. It waits for the job that can merge a pull request itself, so what that took up goes out in the
+  # same run, and for the one that tells the tickets, so they hear of the merge before they hear it is published.
   feed:
+    needs: [submission, accepted]
     if: >-
-      github.event_name == 'workflow_dispatch' || (
+      !cancelled() && (
+      github.event_name == 'workflow_dispatch' || needs.submission.outputs.merged == 'true' || (
       github.event_name == 'pull_request_target' && github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'submissions' &&
       startsWith(github.event.pull_request.head.ref, 'submission/') &&
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

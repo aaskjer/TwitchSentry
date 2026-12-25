@@ -1,14 +1,23 @@
 """Turns a TwitchSentry share ticket into a pull request, or a shared profile into a file.
 
 .github/workflows/community-submissions.yml runs this whenever an issue carrying one of the share
-labels is opened or edited, and when a pull request into the submissions branch is merged. The ticket
+labels is opened, edited or reopened, and when a pull request into the submissions branch is closed. The ticket
 comes from one of the four forms in .github/ISSUE_TEMPLATE (share-spam-list, share-profile,
 share-translation, share-language), typed in by hand or prefilled by the settings window, or from the
 relay, which files the same ticket for whoever has no GitHub account (Relay/src/tickets.js).
 
 Spam wording and translations become one file in a pull request into the submissions branch. Merging it
 accepts the submission, and this script closes the ticket then, because GitHub only acts on "Closes #N"
-in a pull request into main. No install reads that branch. Spam wording only gets into Feed/spam.json
+in a pull request into main. Closing it instead takes nothing up, and the script deletes the ticket's
+branch.
+
+A translation is proposed once: the first ticket that asks for a wording gets the pull request, and
+every other account's ticket in the same words is written into that ticket's file as one more asking
+for it, instead of opening a pull request of its own. That file is the record of who asked. Merging the
+pull request closes all of them, closing it turns all of them down, and one thing is taken up without a
+merge: a translation fix that more than ten different accounts ask for in the same words.
+
+No install reads the submissions branch. Spam wording only gets into Feed/spam.json
 through a deliberate promotion step, because installs read the feed from the feed branch, and every
 channel has a change within about a quarter of an hour. An accepted translation or language file is
 published to the feed branch right away, by feed_languages.py in the same workflow.
@@ -37,6 +46,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -113,6 +123,21 @@ PROFILE_BRANCH = "profiles"
 # The branch a ticket's pull request comes from. Only this script names a branch so.
 TICKET_BRANCH = re.compile(r"^submission/(\d{1,9})$")
 PUSH_ATTEMPTS = 5
+# A translation fix that more than ten accounts ask for in the same words is taken up without waiting for a
+# merge. Nothing else is. Tickets the relay files count as one account together: whoever sends them has none,
+# so nothing tells one sender from another.
+VOICES_TO_ACCEPT = 11
+# GitHub works out anew whether a pull request can be merged after every push to its branch, and refuses
+# until it has.
+MERGE_ATTEMPTS = 6
+MERGE_WAIT_SECONDS = 4
+# How often one run looks at the same ticket, and at how many besides the one it was started for: tickets
+# that counted for a wording its ticket no longer proposes each need a new place.
+LOOKS_PER_TICKET = 3
+LOOKS_PER_RUN = 40
+# What the end of a translation's pull request is marked with, where it names the tickets that ask for the
+# same: another ticket's run writes that part anew and leaves the rest as it is.
+VOICES_START, VOICES_END = "<!-- voices -->", "<!-- /voices -->"
 # The tree with nothing in it. Git knows it without having it stored, so a branch can start from a commit
 # that shares nothing with main.
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -351,7 +376,14 @@ class Result:
         # translation the ticket that says the same thing, or one that says something else about the same text.
         self.already_in = {}
         self.same_as = None
+        # Whether that ticket still waits in a pull request; otherwise it is accepted.
+        self.same_as_waits = False
         self.answered_differently = None
+        # Texts of a translation that wait in another account's pull request in the same words, by that
+        # ticket: English text -> wording. This ticket is counted for them there.
+        self.joins = {}
+        # Tickets that were counted for a wording this ticket no longer proposes.
+        self.let_go = []
         # Settings of a profile that were not stored with it: their text holds an address.
         self.left_out = []
         # The ticket's title with its language code in it, for a translation or a language.
@@ -698,33 +730,67 @@ def build_translation(issue, values, root, elsewhere=None):
         why_not = text_problem(text["english"], text["suggestion"]) if text["english"] and text["suggestion"] else None
         if why_not and why_not != "holds an invisible character":
             result.problems.append("*What it should say*%s %s." % (where, why_not))
+    worded = {}
+    for text in texts:
+        if text["english"] and worded.setdefault(text["english"], text["suggestion"]) != text["suggestion"]:
+            result.problems.append("The ticket asks for the same English text in two different wordings. Leave one of them.")
+            break
     if result.problems:
         return result
+    texts = [t for n, t in enumerate(texts) if t["english"] not in [other["english"] for other in texts[:n]]]
+    result.ticket_title = title_with_code(issue.get("title"), "Chat translation" if chat else "Translation", code,
+                                          texts[0]["english"] if len(texts) == 1 else "%d texts" % len(texts))
 
-    # The same text in the same language is one decision, so a second ticket saying the same thing adds nothing.
-    # One saying something else does: both wordings belong in front of whoever picks.
-    seconded, rivals = {}, []
-    for other in elsewhere.translations:
-        if other.get("issue") == issue["number"] or other.get("language") != code or other.get("target", "window") != target:
+    # A text is proposed once. One accepted in these words is decided. One that waits in another ticket's pull
+    # request in these words is left to that pull request, and this ticket is counted for it there - unless its
+    # account stands behind it there already, as that ticket or as one counted for it, since a second ticket
+    # from one account adds nothing. Other words belong in front of whoever picks.
+    number, mine = issue["number"], (issue["user"]["login"] or "").lower()
+    held = wordings(elsewhere.mine) if speaks_for(elsewhere.mine, code, target) else {}
+    seconded, waits, joined, rivals = {}, set(), {}, []
+    for other, waiting in ([(d, False) for d in elsewhere.translations]
+                           + [(d, True) for d in sorted(elsewhere.waiting, key=lambda d: d["issue"])]):
+        if not speaks_for(other, code, target) or (waiting and other["issue"] == number):
             continue
-        theirs = dict(feed_items(other))
+        theirs = wordings(other)
         for text in texts:
-            if text["english"] not in theirs:
+            english = text["english"]
+            if english not in theirs:
                 continue
-            if theirs[text["english"]] == text["suggestion"]:
-                seconded.setdefault(text["english"], other.get("issue"))
-            elif other.get("issue") not in rivals:
-                rivals.append(other.get("issue"))
-    if seconded and len(seconded) == len(set(t["english"] for t in texts)):
-        result.same_as = next(iter(seconded.values()))
+            if theirs[english] != text["suggestion"]:
+                if other["issue"] not in rivals and other["issue"] != number:
+                    rivals.append(other["issue"])
+            elif english in seconded or english in joined:
+                continue
+            elif not waiting:
+                seconded[english] = other["issue"]
+            elif held.get(english) == text["suggestion"] and other["issue"] > number:
+                # Two tickets that arrived together each opened a pull request for it. The later one yields.
+                continue
+            else:
+                asked = [n for n, login in [(other["issue"], other.get("submittedBy"))]
+                         + [(v["issue"], v.get("by")) for v in voice_entries(other) if english in voice_texts(other, v)]
+                         if n != number and str(login or "").lower() == mine
+                         and (elsewhere.open is None or n in elsewhere.open)]
+                if asked:
+                    seconded[english] = asked[0]
+                    waits.add(asked[0])
+                else:
+                    joined[english] = other["issue"]
+    for text in texts:
+        if text["english"] in joined:
+            result.joins.setdefault(joined[text["english"]], {})[text["english"]] = text["suggestion"]
+    texts = [t for t in texts if t["english"] not in seconded and t["english"] not in joined]
+    if not texts:
+        if not joined:
+            result.same_as = next(iter(seconded.values()))
+            result.same_as_waits = result.same_as in waits
         return result
-    texts = [t for t in texts if t["english"] not in seconded]
     result.answered_differently = rivals[0] if rivals else None
 
     english_file = read_json(os.path.join(folder, "en.json"), {})
     unknown = [t["english"] for t in texts if not (isinstance(english_file, dict) and t["english"] in english_file)]
 
-    number = issue["number"]
     document = {
         "type": "translation",
         "issue": number,
@@ -741,8 +807,6 @@ def build_translation(issue, values, root, elsewhere=None):
     # A folder per language: a language collects many fixes, each ticket its own file.
     result.path = "%s/%s/%d.json" % (FOLDER["translation"], code, number)
     result.title = ("Chat translation (%s) from #%d" if chat else "Translation (%s) from #%d") % (code, number)
-    result.ticket_title = title_with_code(issue.get("title"), "Chat translation" if chat else "Translation", code,
-                                          texts[0]["english"] if len(texts) == 1 else "%d texts" % len(texts))
     kind = "chat message translation" if chat else "translation"
     lines = ["**%s** for `%s`, shared in #%d by %s." % (
         ("A %s fix" % kind) if len(texts) == 1 else ("%d %s fixes" % (len(texts), kind)), code, number, issue["user"]["login"]), ""]
@@ -759,9 +823,10 @@ def build_translation(issue, values, root, elsewhere=None):
     lines += shown
     if why:
         lines += ["Why:", fence(why)]
-    if seconded:
+    left_out = dict(seconded, **joined)
+    if left_out:
         lines += ["%d other text(s) of the ticket are left out: #%s proposes them already, worded the same." % (
-            len(seconded), ", #".join(str(n) for n in sorted(set(seconded.values())))), ""]
+            len(left_out), ", #".join(str(n) for n in sorted(set(left_out.values())))), ""]
     if result.answered_differently:
         lines += ["**%s wants something else for the same text.** Both are here to pick from; only one of them "
                   "can end up in the language file." % ", ".join("#%d" % n for n in rivals), ""]
@@ -990,13 +1055,22 @@ BUILDERS = {"spam": build_spam, "translation": build_translation}
 
 class Elsewhere:
     """What other tickets have already put forward, so nothing is proposed twice: spam entries as
-    list -> entry -> ticket, and the translation documents as they were written."""
+    list -> entry -> ticket, and the translation documents as they were written, the accepted ones apart
+    from those that wait in an open pull request."""
 
     def __init__(self):
         self.spam = {}
         self.translations = []
+        self.waiting = []
+        # Of the tickets that wait: the file on each one's branch, and its pull request.
+        self.paths = {}
+        self.pulls = {}
+        # What the ticket's own open pull request holds so far, for a translation.
+        self.mine = None
+        # The translation tickets that are open, or None when nobody asked. A closed one stands behind nothing.
+        self.open = None
 
-    def add(self, document):
+    def add(self, document, waiting=False):
         if not isinstance(document, dict) or not isinstance(document.get("issue"), int) or EXAMPLE_FIELD in document:
             return
         if document.get("type") == "spam list":
@@ -1008,7 +1082,7 @@ class Elsewhere:
                 for entry in entries if isinstance(entries, list) else []:
                     self.spam.setdefault(name, {}).setdefault(entry, document["issue"])
         elif document.get("type") == "translation":
-            self.translations.append(document)
+            (self.waiting if waiting else self.translations).append(document)
 
 
 def without_lone_surrogates(text):
@@ -1100,10 +1174,20 @@ def stored_comment(address, repo, result):
     ])
 
 
-def accepted_comment(kind, number, pull, repo, path=None):
+def accepted_comment(kind, number, pull, repo, path=None, by_voices=False, counted_for=None, others=()):
+    """What an accepted ticket is told. counted_for is the ticket whose pull request it was counted in, by_voices
+    that nobody merged it by hand, and others the pull requests that hold the rest of what it asks for."""
     path = path or "%s/%d.json" % (FOLDER[kind], number)
     address = "https://github.com/%s/blob/%s/%s" % (repo, SUBMISSION_BRANCH, path)
     merged = "#%d" % pull["number"] if isinstance(pull.get("number"), int) else "The pull request"
+    # Nobody merged these by hand, so the ticket says what did.
+    if by_voices:
+        opening = ("Thank you! More than %d different accounts ask for this in the same words, so it is accepted without "
+                   "waiting for a merge by hand. %s was merged: %s" % (VOICES_TO_ACCEPT - 1, merged, address))
+    elif counted_for is not None:
+        opening = "Thank you! %s was merged, so the wording this ticket asks for is accepted: %s" % (merged, address)
+    else:
+        opening = "Thank you! %s was merged, so this is accepted: %s" % (merged, address)
     if kind == "spam":
         next_step = ("The entries are weighed together with what other streamers sent, and the ones that hold up "
                      "go into the spam feed every TwitchSentry install receives.")
@@ -1113,8 +1197,36 @@ def accepted_comment(kind, number, pull, repo, path=None):
                      "translates itself waits for the maintainer to go through what it changes.")
     else:
         next_step = ("The fix goes into the language files on the `feed` branch, which every install reads, within a "
-                     "few minutes; a comment here says when.")
-    return "\n".join(["Thank you! %s was merged, so this is accepted: %s" % (merged, address), "", next_step])
+                     "few minutes; a comment %s says when." % ("here" if counted_for is None else "on #%d" % counted_for))
+    return "\n".join([opening, "", next_step] + still_open(others))
+
+
+def rejected_comment(pull, others=()):
+    return "\n".join(["Thank you for taking the time. The maintainer decided against this wording, so #%d was closed "
+                      "without a merge." % pull["number"]]
+                     + (still_open(others) or ["", "This ticket is closed with it. A different wording is welcome in a new ticket."]))
+
+
+def still_open(others):
+    return ["", "This ticket stays open: the rest of what it asks for still waits in %s." % (
+        ", ".join("#%d" % n for n in others))] if others else []
+
+
+def counted_comment(pulls, whole, relayed=False):
+    """What a ticket is told whose wording waits in another ticket's pull request already."""
+    named = ", ".join("#%d" % n for n in pulls)
+    one = len(pulls) == 1
+    if whole:
+        opening = ("Thank you! %s %s for the same in the same words already, so this ticket is counted there instead of "
+                   "getting a pull request of its own." % (named, "asks" if one else "ask"))
+    else:
+        opening = ("%s %s for some of these texts in the same words already, so this ticket is counted there for them." % (
+            named, "asks" if one else "ask"))
+    # Whoever sent a ticket through the relay has no account to edit it with.
+    return "%s\n\nOnce more than %d different accounts ask for everything in %s, it is accepted without waiting for a " \
+           "merge. This ticket is closed when all it asks for is decided.%s" % (
+               opening, VOICES_TO_ACCEPT - 1, "that pull request" if one else "one of those pull requests",
+               "" if relayed else " Editing it checks it again.")
 
 
 def accepted_path(pull, repo, kind):
@@ -1130,10 +1242,19 @@ def accepted_path(pull, repo, kind):
     return next((f for f in files if f.startswith(FOLDER[kind] + "/") and f.endswith(".json")), None)
 
 
-def same_as_comment(ticket):
-    return ("Thank you - #%d says the same about the same text, and is waiting to be picked up. "
-            "Two tickets for one decision is one too many, so this one can be closed.\n\n"
-            "If you meant to word it differently, edit this ticket: it is checked again every time." % ticket)
+def same_as_comment(ticket, waits=True, relayed=False, own=False):
+    if own:
+        return "What this ticket asks for is accepted already. Nothing is left to decide here, so it can be closed."
+    if not waits:
+        return ("Thank you - #%d said the same about the same text and is accepted already. Nothing is left to decide "
+                "here, so this ticket can be closed.\n\n"
+                "If you meant to word it differently, edit this ticket: it is checked again every time." % ticket)
+    # Whoever sent a ticket through the relay has no account, so nothing tells one sender from another.
+    why = ("Tickets sent without a GitHub account count as one voice together, so this one adds nothing to it and "
+           "can be closed." if relayed
+           else "A second ticket from the same account adds nothing to it, so this one can be closed.\n\n"
+                "If you meant to word it differently, edit this ticket: it is checked again every time.")
+    return "Thank you - #%d says the same about the same text, and is waiting to be picked up. %s" % (ticket, why)
 
 
 def nothing_new_comment(result):
@@ -1151,9 +1272,10 @@ def nothing_new_comment(result):
     return "\n".join(lines)
 
 
-def submission_files(ref):
-    """The submission files on that ref, as their text. One listing for the whole tree, because every call here
-    is a git process and this runs for every ticket."""
+def submission_files(ref, ticket=None):
+    """The submission files on that ref, as (path, text). One listing for the whole tree, because every call here
+    is a git process and this runs for every ticket. With a ticket, only the file named after it: a ticket's
+    branch starts from the submissions branch, so it carries everything accepted by then as well."""
     listed = run(["git", "ls-tree", "-r", "--name-only", ref], check=False)
     if listed.returncode != 0:
         return
@@ -1161,47 +1283,512 @@ def submission_files(ref):
     for path in (listed.stdout or "").splitlines():
         if not path.startswith(folders) or not path.endswith(".json"):
             continue
+        if ticket is not None and path.rsplit("/", 1)[-1] != "%d.json" % ticket:
+            continue
         shown = run(["git", "show", "%s:%s" % (ref, path)], check=False)
         if shown.returncode == 0:
-            yield shown.stdout
+            yield path, shown.stdout
 
 
-def elsewhere_of(repo, mine):
+def waiting_document(ref, ticket):
+    """The ticket's own file on that ref, as (path, document), or (None, None)."""
+    for path, text in submission_files(ref, ticket):
+        try:
+            document = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(document, dict) and document.get("issue") == ticket and EXAMPLE_FIELD not in document:
+            return path, document
+    return None, None
+
+
+def ticket_pulls(repo, check=False):
+    """The open pull requests tickets wait in, by ticket. Only a branch of this repository counts, which nobody
+    but this script and the maintainer can push: anyone can open a pull request from a fork, and call its
+    branch what they like."""
+    # gh lists 30 unless told otherwise; a duplicate in the 31st would go unnoticed.
+    listed = run(["gh", "pr", "list", "--repo", repo, "--state", "open", "--base", SUBMISSION_BRANCH,
+                  "--limit", "1000", "--json", "number,url,headRefName,title,isCrossRepository"], check=check)
+    try:
+        pulls = json.loads(listed.stdout or "[]")
+    except ValueError:
+        pulls = []
+    found = {}
+    for pull in pulls:
+        match = TICKET_BRANCH.match(pull.get("headRefName") or "")
+        if match and not pull.get("isCrossRepository"):
+            found[int(match.group(1))] = pull
+    return found
+
+
+def open_tickets(repo):
+    """The open translation tickets, and whose voice each one is."""
+    listed = run(["gh", "issue", "list", "--repo", repo, "--state", "open", "--label", "share: translation",
+                  "--limit", "1000", "--json", "number,author,labels"])
+    voices = {}
+    for ticket in json.loads(listed.stdout or "[]"):
+        login = ((ticket.get("author") or {}).get("login") or "").lower()
+        if isinstance(ticket.get("number"), int) and login:
+            voices[ticket["number"]] = VIA_RELAY if via_relay(ticket) else "@" + login
+    return voices
+
+
+def elsewhere_of(repo, mine, with_mine=False):
     """What the other tickets have put forward: what is accepted on the submissions branch, and what waits in
-    an open pull request. The ticket's own branch is left out, so an edit is not compared with itself."""
+    an open pull request. The ticket's own branch is left out, so an edit is not compared with itself; with_mine
+    reads it apart, for the tickets a translation's pull request has gathered."""
     elsewhere = Elsewhere()
-
-    def collect(ref):
-        for text in submission_files(ref):
+    if fetch_branch(SUBMISSION_BRANCH):
+        for _, text in submission_files("origin/" + SUBMISSION_BRANCH):
             try:
                 elsewhere.add(json.loads(text))
             except ValueError:
-                pass
-
-    if fetch_branch(SUBMISSION_BRANCH):
-        collect("origin/" + SUBMISSION_BRANCH)
-
-    # gh lists 30 unless told otherwise; a duplicate in the 31st would go unnoticed.
-    listed = run(["gh", "pr", "list", "--repo", repo, "--state", "open", "--base", SUBMISSION_BRANCH,
-                  "--limit", "1000", "--json", "headRefName"], check=False)
-    try:
-        open_branches = [pull.get("headRefName") for pull in json.loads(listed.stdout or "[]")]
-    except ValueError:
-        open_branches = []
-    for branch in open_branches:
-        if not branch or branch == mine or not TICKET_BRANCH.match(branch):
+                continue
+    for ticket, pull in sorted(ticket_pulls(repo).items()):
+        branch = "submission/%d" % ticket
+        if branch == mine and not with_mine:
             continue
-        if fetch_branch(branch):
-            collect("origin/" + branch)
+        elsewhere.pulls[ticket] = pull
+        if not fetch_branch(branch):
+            continue
+        path, document = waiting_document("origin/" + branch, ticket)
+        if document is None:
+            continue
+        if branch == mine:
+            elsewhere.mine = document if document.get("type") == "translation" else None
+        else:
+            elsewhere.add(document, waiting=True)
+            elsewhere.paths[ticket] = path
     return elsewhere
 
 
-def publish(result, issue, repo):
+def wordings(document):
+    """What a translation asks for: English text -> the words for it."""
+    return dict(feed_items(document)) if isinstance(document, dict) else {}
+
+
+def speaks_for(document, code, target):
+    return isinstance(document, dict) and (document.get("language"), document.get("target", "window")) == (code, target)
+
+
+def voice_entries(document):
+    """The tickets a waiting translation's file names as asking for the same, besides the ticket it is from."""
+    listed = document.get("voices") if isinstance(document, dict) else None
+    return [v for v in listed if isinstance(v, dict) and isinstance(v.get("issue"), int)
+            and not isinstance(v.get("issue"), bool)] if isinstance(listed, list) else []
+
+
+def voice_texts(document, entry):
+    """The English texts of the file such a ticket asks the same for: all of them, unless it names some."""
+    named = entry.get("texts")
+    return [english for english in wordings(document) if not isinstance(named, list) or english in named]
+
+
+def voice_entry(issue, document, texts):
+    """How a ticket is written into the file of the one it asks the same as."""
+    entry = {"issue": issue["number"], "by": (issue.get("user") or {}).get("login"), "at": issue.get("created_at")}
+    entry = dict((k, v) for k, v in entry.items() if v is not None)
+    if len(texts) < len(wordings(document)):
+        entry["texts"] = texts
+    return entry
+
+
+def carry_voices(document, before):
+    """Keeps the tickets a translation's pull request has gathered when its own ticket is written again: each for
+    the texts the ticket still words the same. Returns the tickets that asked for something it no longer
+    proposes, in part or altogether."""
+    if not isinstance(before, dict) or before.get("type") != "translation":
+        return []
+    same_file = speaks_for(before, document.get("language"), document.get("target", "window"))
+    was, now = wordings(before), wordings(document) if same_file else {}
+    kept, let_go = [], []
+    for entry in voice_entries(before):
+        asked = voice_texts(before, entry)
+        still = [english for english in asked if now.get(english) == was[english]]
+        if len(still) < len(asked):
+            let_go.append(entry["issue"])
+        if still:
+            entry = dict((k, v) for k, v in entry.items() if k != "texts")
+            if len(still) < len(now):
+                entry["texts"] = still
+            kept.append(entry)
+    if kept:
+        document["voices"] = kept
+    return let_go
+
+
+def voices_note(document):
+    """What a translation's pull request says about the other tickets that ask for the same."""
+    entries = voice_entries(document)
+    behind = dict((english, 1) for english in wordings(document))
+    for entry in entries:
+        for english in voice_texts(document, entry):
+            behind[english] += 1
+    if not entries or not behind:
+        return ""
+    named, verb = ", ".join("#%d" % v["issue"] for v in entries), "asks" if len(entries) == 1 else "ask"
+    if len(behind) == 1:
+        opening = "**%d tickets ask for this wording**, this one's included: %s %s for the same." % (
+            min(behind.values()), named, verb)
+    else:
+        opening = ("%s %s for the same about one or more of these texts. Every text here has %d ticket(s) behind it so "
+                   "far, this one's included." % (named, verb, min(behind.values())))
+    return ("%s Merging this closes them too, and closing it without a merge turns them down with it. Once more than "
+            "%d different accounts ask for every text here, it is accepted without waiting for a merge." % (
+                opening, VOICES_TO_ACCEPT - 1))
+
+
+def with_voices(body, document):
+    """A pull request's description with what voices_note says, in place of what it said before."""
+    note = voices_note(document)
+    block = "%s\n%s\n%s" % (VOICES_START, note, VOICES_END) if note else ""
+    # Only at the very end: a ticket's own text can carry the same marks, and stands further up.
+    before = re.sub(r"\s*%s\n[^\n]*\n%s\s*\Z" % (VOICES_START, VOICES_END), "", (body or "").replace("\r\n", "\n"))
+    return before.rstrip("\n") + ("\n\n" + block if block else "")
+
+
+def change_document(branch, path, change, message):
+    """Changes a waiting ticket's file with a commit on top of its branch, which leaves its pull request open.
+    change(document) alters it and says whether it did. Returns the document as the branch holds it afterwards
+    and whether this wrote it; (None, False) when the branch or the file is gone. A push another run got in
+    ahead of starts over from theirs, and one onto a branch merged and deleted meanwhile does not bring the
+    branch back."""
+    refused = ""
+    for _ in range(PUSH_ATTEMPTS):
+        if not fetch_branch(branch):
+            return None, False
+        read = commit_of(branch)
+        try:
+            document = json.loads(shown(branch, path) or "")
+        except ValueError:
+            return None, False
+        if not isinstance(document, dict):
+            return None, False
+        if not change(document):
+            return document, False
+        work = tempfile.mkdtemp(prefix="ts-voice-")
+        run(["git", "worktree", "add", "--detach", work, "refs/remotes/origin/%s" % branch])
+        try:
+            write_file(work, path, json.dumps(document, ensure_ascii=False, indent=2) + "\n")
+            run(["git", "add", "--all"], cwd=work)
+            run(["git"] + BOT_IDENTITY + ["commit", "-m", message], cwd=work)
+            pushed = run(["git", "push", leased(branch, read), "origin", "HEAD:refs/heads/%s" % branch], cwd=work, check=False)
+        finally:
+            run(["git", "worktree", "remove", "--force", work], check=False)
+        if pushed.returncode == 0:
+            return document, True
+        refused = pushed.stderr or ""
+        if refused_by_rules(refused):
+            break
+    raise subprocess.CalledProcessError(1, ["git", "push", "origin", branch],
+                                        stderr=refused.strip() or "the push was refused and git gave no reason")
+
+
+def count_for(repo, issue, joins, elsewhere):
+    """Writes a translation ticket into the file of every waiting ticket it asks the same as, and out of every
+    one it no longer does. Returns the tickets it is newly counted for, and whether one of them had moved on
+    before this could be written, so the ticket has to be looked at again."""
+    number, counted, moved_on = issue["number"], [], False
+    for other in sorted(elsewhere.waiting, key=lambda d: d["issue"]):
+        lead, wanted = other["issue"], joins.get(other["issue"]) or {}
+        listed = next((v for v in voice_entries(other) if v["issue"] == number), None)
+        if listed is None and not wanted:
+            continue
+        if listed is not None and sorted(voice_texts(other, listed)) == sorted(wanted):
+            continue
+
+        def change(document):
+            texts = [english for english, wording in wordings(document).items() if wanted.get(english) == wording]
+            entries = [v for v in voice_entries(document) if v["issue"] != number]
+            if texts:
+                entries.append(voice_entry(issue, document, texts))
+            entries.sort(key=lambda v: v["issue"])
+            if entries == (document.get("voices") or []):
+                return False
+            document["voices"] = entries
+            if not entries:
+                del document["voices"]
+            return True
+
+        document, written = change_document("submission/%d" % lead, elsewhere.paths.get(lead) or "", change,
+                                            ("Count #%d for submission #%d" if wanted
+                                             else "No longer count #%d for submission #%d") % (number, lead))
+        mine = next((v for v in voice_entries(document) if v["issue"] == number), None) if document else None
+        if wanted and (mine is None or len(voice_texts(document, mine)) < len(wanted)):
+            moved_on = True
+        if written:
+            tell_pull(repo, (elsewhere.pulls.get(lead) or {}).get("number"), document)
+            if mine is not None:
+                counted.append(lead)
+    return counted, moved_on
+
+
+def tell_pull(repo, pull, document):
+    """Brings what a translation's pull request says about the tickets behind it up to date."""
+    if not isinstance(pull, int):
+        return
+    viewed = run(["gh", "pr", "view", str(pull), "--repo", repo, "--json", "body", "--jq", ".body"], check=False)
+    if viewed.returncode != 0:
+        return
+    before = (viewed.stdout or "").replace("\r\n", "\n").rstrip("\n")
+    after = with_voices(before, document)
+    if after != before:
+        run(["gh", "pr", "edit", str(pull), "--repo", repo, "--body-file", write_temp(after)], check=False)
+
+
+def merge_pull(repo, entry):
+    """Merges a waiting ticket's pull request, as long as its branch is still at the commit that was read. True
+    when this run merged it, False when GitHub would not, None when another run has it in hand: it has merged it
+    already, or has written to the branch since and counts again itself."""
+    for attempt in range(MERGE_ATTEMPTS):
+        merged = run(["gh", "api", "--method", "PUT", "repos/%s/pulls/%d/merge" % (repo, entry["pull"]),
+                      "-f", "merge_method=rebase", "-f", "sha=" + entry["sha"]], check=False)
+        if merged.returncode == 0:
+            return True
+        state = run(["gh", "pr", "view", str(entry["pull"]), "--repo", repo, "--json", "state", "--jq", ".state"], check=False)
+        if state.returncode == 0 and state.stdout.strip() in ("MERGED", "CLOSED"):
+            print("Pull request #%d is %s already - left as it is." % (entry["pull"], state.stdout.strip().lower()))
+            return None
+        if "HTTP 409" in (merged.stderr or ""):
+            print("Pull request #%d was written to since it was read - left to whoever did." % entry["pull"])
+            return None
+        # 405 is GitHub not having worked out yet whether it can be merged; anything else stays refused.
+        if "HTTP 405" not in (merged.stderr or "") or attempt == MERGE_ATTEMPTS - 1:
+            print("Pull request #%d was not merged: %s" % (entry["pull"], (merged.stderr or "").strip()), file=sys.stderr)
+            return False
+        time.sleep(MERGE_WAIT_SECONDS)
+    return False
+
+
+def drop_branch(repo, branch):
+    return run(["gh", "api", "--method", "DELETE", "repos/%s/git/refs/heads/%s" % (repo, branch)], check=False).returncode == 0
+
+
+def withdraw(repo, number, elsewhere):
+    """Closes the pull request of a ticket that proposes nothing of its own any more, and deletes its branch.
+    Returns the tickets that were counted there."""
+    pull, branch = elsewhere.pulls.get(number), "submission/%d" % number
+    if pull is None:
+        return []
+    # What the workflow's own token closes starts no run, so this turns nobody down.
+    run(["gh", "pr", "close", str(pull["number"]), "--repo", repo, "--comment",
+         "#%d proposes nothing of its own any more: what it asks for is in hand elsewhere. Nothing was decided about it "
+         "here." % number], check=False)
+    for _ in range(PUSH_ATTEMPTS):
+        if not fetch_branch(branch):
+            return []
+        read = commit_of(branch)
+        _, held = waiting_document("origin/" + branch, number)
+        gone = run(["git", "push", leased(branch, read), "origin", ":refs/heads/%s" % branch], check=False)
+        if gone.returncode == 0:
+            return [v["issue"] for v in voice_entries(held)]
+    raise subprocess.CalledProcessError(1, ["git", "push", "origin", branch], stderr=(gone.stderr or "").strip())
+
+
+def clashes(repo, number, document, elsewhere):
+    """Tickets that arrived together each found nobody asking for the same, and each opened a pull request for
+    it. Returns the ones that have to yield: the later one of every pair."""
+    mine, found = wordings(document), []
+    for ticket in sorted(ticket_pulls(repo)):
+        if ticket == number or ticket in elsewhere.pulls or not fetch_branch("submission/%d" % ticket):
+            continue
+        _, other = waiting_document("origin/submission/%d" % ticket, ticket)
+        if speaks_for(other, document["language"], document.get("target", "window")) and any(
+                mine.get(english) == wording for english, wording in wordings(other).items()):
+            found.append(max(ticket, number))
+    return found
+
+
+def look_at(repo, issue, root):
+    """Checks one translation ticket and puts every text of it where it belongs: into its own pull request, or
+    counted in the one that asks for the same already. Returns the tickets whose pull requests it stands behind
+    now, its own among them, and the tickets that have to be looked at after it."""
+    number = issue["number"]
+    elsewhere = elsewhere_of(repo, "submission/%d" % number, with_mine=True)
+    elsewhere.open = set(open_tickets(repo))
+    result = build("translation", issue, root, elsewhere)
+    counted, moved_on = count_for(repo, issue, result.joins, elsewhere)
+    if result.problems:
+        print("Ticket #%d has %d problem(s); telling the submitter." % (number, len(result.problems)))
+        comment(repo, number, problems_comment(result, via_relay(issue)))
+        return [], []
+    if moved_on:
+        print("What ticket #%d asks for was decided or worded anew just now - looking again." % number)
+        return [], [number]
+
+    says = []
+    if result.document is None:
+        again = withdraw(repo, number, elsewhere)
+        if result.same_as is not None:
+            print("Ticket #%d says what #%d already says." % (number, result.same_as))
+            says.append(same_as_comment(result.same_as, result.same_as_waits, via_relay(issue), result.same_as == number))
+    else:
+        url, created, again = publish(result, issue, repo, number in elsewhere.pulls)
+        print("Ticket #%d is %s" % (number, url))
+        if created:
+            says.append(opened_comment(url))
+        again = again + clashes(repo, number, result.document, elsewhere)
+    if counted:
+        pulls = [elsewhere.pulls[lead]["number"] for lead in counted]
+        print("Ticket #%d is counted in %s." % (number, ", ".join("#%d" % n for n in pulls)))
+        says.append(counted_comment(pulls, result.document is None, via_relay(issue)))
+    if says:
+        comment(repo, number, "\n\n".join(says))
+    if result.same_as is None:
+        name_ticket(repo, issue, result)
+    return sorted(result.joins) + ([number] if result.document is not None else []), again
+
+
+def look_through(repo, issue, root):
+    """Handles a translation ticket, and every other ticket that needs a new place because of it. Then accepts
+    whatever enough accounts ask for by now."""
+    queue, looks, behind, code = [issue], {}, set(), 0
+    while queue:
+        ticket = queue.pop(0)
+        number = ticket["number"]
+        if looks.get(number, 0) >= LOOKS_PER_TICKET or sum(looks.values()) >= LOOKS_PER_RUN:
+            print("Ticket #%d would need another look; editing or reopening it gives it one." % number, file=sys.stderr)
+            code = 1
+            continue
+        looks[number] = looks.get(number, 0) + 1
+        try:
+            stands, again = look_at(repo, ticket, root)
+            behind.update(stands)
+            for other in sorted(set(again)):
+                if other not in [t["number"] for t in queue]:
+                    found = ticket if other == number else open_ticket(repo, other)
+                    if found is not None:
+                        queue.append(found)
+        except subprocess.CalledProcessError as ex:
+            tell_failure(repo, number, "translation", ex)
+            code = 1
+    for lead in sorted(behind):
+        try:
+            code = accept_carried(repo, lead) or code
+        except subprocess.CalledProcessError as ex:
+            print("Failed: %s\n%s" % (" ".join(ex.cmd[:3]), (ex.stderr or "").strip()), file=sys.stderr)
+            code = 1
+    return code
+
+
+def open_ticket(repo, number):
+    """A translation ticket as an event would bring it, or None when it is closed."""
+    issue = json.loads(run(["gh", "api", "repos/%s/issues/%d" % (repo, number)]).stdout or "{}")
+    wanted = issue.get("state") == "open" and not issue.get("pull_request") and kind_of(issue) == "translation"
+    return issue if wanted else None
+
+
+def say_merged():
+    """Tells the workflow that this run merged a pull request itself, so its next job publishes it."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("merged=true\n")
+
+
+def accept_carried(repo, lead):
+    """Merges the pull request of a waiting translation once enough accounts ask for every text of it in the same
+    words. Only open tickets count, each account once, and whose they are is what GitHub says, not the file.
+    GitHub starts no run for what a workflow's own token merges, so all a merge by hand sets off happens here."""
+    branch = "submission/%d" % lead
+    if not fetch_branch(branch):
+        return 0
+    read = commit_of(branch)
+    path, document = waiting_document("origin/" + branch, lead)
+    # Most tickets end here, before anything is asked of GitHub.
+    if len(voice_entries(document)) + 1 < VOICES_TO_ACCEPT or not wordings(document):
+        return 0
+    pull, voices = ticket_pulls(repo).get(lead), open_tickets(repo)
+    if pull is None:
+        return 0
+    behind = dict((english, {voices.get(lead)}) for english in wordings(document))
+    for entry in voice_entries(document):
+        for english in voice_texts(document, entry):
+            behind[english].add(voices.get(entry["issue"]))
+    if any(len(accounts - {None}) < VOICES_TO_ACCEPT for accounts in behind.values()):
+        return 0
+    print("More than %d accounts ask for what #%d proposes: taking it up." % (VOICES_TO_ACCEPT - 1, pull["number"]))
+    merged = merge_pull(repo, {"pull": pull["number"], "sha": read})
+    if not merged:
+        return 0 if merged is None else 1
+    say_merged()
+    drop_branch(repo, branch)
+    return settle(repo, lead, pull, document, path, by_voices=True)
+
+
+def settle(repo, lead, pull, document, path=None, accepted=True, by_voices=False):
+    """Tells every ticket behind a decided translation what became of it, and closes the ones that wait for
+    nothing else."""
+    elsewhere, open_now, code = elsewhere_of(repo, "submission/%d" % lead), open_tickets(repo), 0
+    for ticket in [lead] + sorted(v["issue"] for v in voice_entries(document)):
+        if ticket not in open_now:
+            print("#%d is closed already - left as it is." % ticket)
+            continue
+        others = [elsewhere.pulls[d["issue"]]["number"] for d in elsewhere.waiting
+                  if ticket in [d["issue"]] + [v["issue"] for v in voice_entries(d)]]
+        try:
+            comment(repo, ticket, accepted_comment("translation", lead, pull, repo, path, by_voices,
+                                                   None if ticket == lead else lead, others)
+                    if accepted else rejected_comment(pull, others))
+            if not others:
+                run(["gh", "issue", "close", str(ticket), "--repo", repo,
+                     "--reason", "completed" if accepted else "not planned"])
+            print("Ticket #%d is %s%s." % (ticket, "accepted" if accepted else "turned down", "" if others else " and closed"))
+        except subprocess.CalledProcessError as ex:
+            print("Ticket #%d is decided, but could not be told: %s" % (ticket, (ex.stderr or "").strip()), file=sys.stderr)
+            code = 1
+    return code
+
+
+def turn_down(repo, lead, pull):
+    """Closes every ticket behind a translation whose pull request was closed without a merge. The pull request
+    keeps its last commit under a ref of its own, whatever has become of the branch."""
+    ref = "pull/%d" % pull["number"]
+    run(["git", "fetch", "origin", "+refs/%s/head:refs/remotes/origin/%s" % (ref, ref)])
+    _, document = waiting_document("origin/" + ref, lead)
+    if document is None or document.get("type") != "translation":
+        # Whether to close a ticket with spam wording or a language file, and with what words, is the
+        # maintainer's to say.
+        return 0
+    return settle(repo, lead, pull, document, accepted=False)
+
+
+def drop_rejected(repo):
+    """Deletes the branch of every ticket whose pull request was closed without a merge: GitHub deletes a
+    branch only when its pull request is merged. Every such branch, so one a run missed goes with the next. A
+    branch an edit has pushed again since, or one with an open pull request, is in use and stays."""
+    listed = run(["gh", "api", "repos/%s/git/matching-refs/heads/submission/" % repo], check=False)
+    try:
+        refs = json.loads(listed.stdout or "[]") if listed.returncode == 0 else []
+    except ValueError:
+        refs = []
+    branches = {}
+    for ref in refs if isinstance(refs, list) else []:
+        name = str((ref or {}).get("ref") or "")[len("refs/heads/"):]
+        if TICKET_BRANCH.match(name):
+            branches[name] = ((ref or {}).get("object") or {}).get("sha")
+    if not branches:
+        print("No ticket branch is left over.")
+        return 0
+    pulls = run(["gh", "pr", "list", "--repo", repo, "--state", "all", "--base", SUBMISSION_BRANCH, "--limit", "1000",
+                 "--json", "headRefName,headRefOid,state,isCrossRepository"])
+    pulls = [p for p in json.loads(pulls.stdout or "[]") if not p.get("isCrossRepository")]
+    for name, sha in sorted(branches.items()):
+        mine = [p for p in pulls if p.get("headRefName") == name]
+        if any(p.get("state") == "OPEN" for p in mine):
+            continue
+        if sha and any(p.get("state") == "CLOSED" and p.get("headRefOid") == sha for p in mine):
+            print("%s: its pull request was closed without a merge - %s." % (
+                name, "deleted" if drop_branch(repo, name) else "could not be deleted"))
+    return 0
+
+
+def publish(result, issue, repo, waits=False):
     """Opens a pull request into the submissions branch for a checked submission, or brings the open one up
-    to date. Returns its address, and whether it is new."""
+    to date; waits says there is one, whose gathered tickets a translation keeps. Returns its address, whether
+    it is new, and the tickets that were counted for something it no longer proposes."""
     number = issue["number"]
     branch = "submission/%d" % number
-    content = json.dumps(result.document, ensure_ascii=False, indent=2) + "\n"
 
     # The branch the pull request goes into. The first submission ever shared starts it, and its front page
     # is written again whenever this script words it differently.
@@ -1211,8 +1798,19 @@ def publish(result, issue, repo):
         # So the pull request's branch starts from the front page just pushed, not from before it.
         fetch_branch(SUBMISSION_BRANCH)
 
-    # An edit that changed nothing about the file must not force-push the branch again.
-    if not (fetch_branch(branch) and shown(branch, result.path) == content):
+    gathers, let_go = waits and result.kind == "translation", []
+    for attempt in range(PUSH_ATTEMPTS):
+        there = fetch_branch(branch)
+        force = "--force"
+        if gathers and there:
+            # Another ticket's run writes to this branch too: a push over something not read here is refused.
+            force = leased(branch, commit_of(branch))
+            result.document.pop("voices", None)
+            let_go = carry_voices(result.document, waiting_document("origin/" + branch, number)[1])
+        content = json.dumps(result.document, ensure_ascii=False, indent=2) + "\n"
+        # An edit that changed nothing about the file must not force-push the branch again.
+        if there and shown(branch, result.path) == content:
+            break
         work = tempfile.mkdtemp(prefix="ts-submission-")
         run(["git", "worktree", "add", "--detach", work, "refs/remotes/origin/%s" % SUBMISSION_BRANCH])
         try:
@@ -1220,33 +1818,34 @@ def publish(result, issue, repo):
             run(["git", "add", "--all"], cwd=work)
             run(["git"] + BOT_IDENTITY + ["commit", "-m", "Add submission #%d (%s)%s" % (number, result.kind, from_account(issue))],
                 cwd=work)
-            run(["git", "push", "--force", "origin", "HEAD:refs/heads/%s" % branch], cwd=work)
+            last = not (gathers and there) or attempt == PUSH_ATTEMPTS - 1
+            pushed = run(["git", "push", force, "origin", "HEAD:refs/heads/%s" % branch], cwd=work, check=last)
         finally:
             run(["git", "worktree", "remove", "--force", work], check=False)
+        if pushed.returncode == 0:
+            break
 
-    listed = run(["gh", "pr", "list", "--repo", repo, "--state", "open", "--base", SUBMISSION_BRANCH,
-                  "--limit", "1000", "--json", "number,url,headRefName,title"])
-    pulls = json.loads(listed.stdout or "[]")
-    existing = [p for p in pulls if p.get("headRefName") == branch]
+    pulls = ticket_pulls(repo, check=True)
     # No "Closes #N": GitHub ignores it in a pull request into any branch but main. close_accepted() does
     # that part once this is merged.
     lines = ["Merging this accepts the submission and closes #%d." % number, "", result.summary]
     # A language keeps one file, so two open pull requests for it cannot both be merged.
     same_file = result.title.rsplit(" from #", 1)[0] + " from #"
-    rivals = sorted(p["number"] for p in pulls if p.get("headRefName") != branch and isinstance(p.get("number"), int)
-                    and TICKET_BRANCH.match(p.get("headRefName") or "") and (p.get("title") or "").startswith(same_file)
-                    and result.kind == "language")
+    rivals = sorted(p["number"] for n, p in pulls.items() if n != number and isinstance(p.get("number"), int)
+                    and (p.get("title") or "").startswith(same_file) and result.kind == "language")
     if rivals:
         lines += ["", "**%s brings a file for the same language too.** Only one of them can be merged; close the "
                       "other." % ", ".join("#%d" % n for n in rivals)]
     body = "\n".join(lines)
-    if existing:
-        run(["gh", "pr", "edit", str(existing[0]["number"]), "--repo", repo,
+    if result.kind == "translation":
+        body = with_voices(body, result.document)
+    if number in pulls:
+        run(["gh", "pr", "edit", str(pulls[number]["number"]), "--repo", repo,
              "--title", result.title, "--body-file", write_temp(body)])
-        return existing[0]["url"], False
+        return pulls[number]["url"], False, let_go
     created = run(["gh", "pr", "create", "--repo", repo, "--base", SUBMISSION_BRANCH, "--head", branch,
                    "--title", result.title, "--body-file", write_temp(body)])
-    return created.stdout.strip().splitlines()[-1], True
+    return created.stdout.strip().splitlines()[-1], True, let_go
 
 
 def store_profile(result, issue, repo):
@@ -1314,6 +1913,16 @@ def commit_to_branch(branch, write, message, unchanged):
 def fetch_branch(branch):
     """Whether origin has the branch. When it does, origin/<branch> is up to date afterwards."""
     return run(["git", "fetch", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (branch, branch)], check=False).returncode == 0
+
+
+def commit_of(branch):
+    """The commit the fetched branch is at."""
+    return (run(["git", "rev-parse", "refs/remotes/origin/%s" % branch]).stdout or "").strip()
+
+
+def leased(branch, commit):
+    """The option that has git refuse a push unless the branch is still at that commit."""
+    return "--force-with-lease=refs/heads/%s:%s" % (branch, commit)
 
 
 def shown(branch, path):
@@ -1404,7 +2013,14 @@ def submissions_readme(repo):
         "Language/applied.json there lists every ticket it published." % repo, "",
         "**How a file gets here:** the share form fills a ticket in, the ticket becomes a pull request into this "
         "branch, and merging it takes the submission up and closes the ticket. Editing the ticket updates its pull "
-        "request; a ticket with a mistake in it is answered with what to correct instead.", "",
+        "request; a ticket with a mistake in it is answered with what to correct instead. A pull request that is "
+        "closed instead takes nothing up.", "",
+        "**One pull request per wording:** a translation ticket that asks for what another one proposes already, in "
+        "the same words, is counted in that one's pull request instead of opening its own. The file names every "
+        "ticket and account behind it under `voices`, so who asked for what stays on record. Merging the pull request "
+        "closes all of them, and closing it turns all of them down.", "",
+        "**Taken up without a merge:** one thing only, a translation fix that more than %d different accounts ask for in "
+        "the same words. Tickets sent without a GitHub account count as one account together." % (VOICES_TO_ACCEPT - 1), "",
         "**Examples:** a file that opens with an `%s` field is test data from trying the share forms out, kept as "
         "an example. It is not a submission, and nothing takes it up." % EXAMPLE_FIELD, "",
         "**What was checked:** for spam wording, that every entry is one an installation would accept, and that "
@@ -1441,8 +2057,18 @@ def close_accepted(pull, repo):
     viewed = run(["gh", "issue", "view", str(number), "--repo", repo, "--json", "state,labels"])
     ticket = json.loads(viewed.stdout or "{}")
     kind = kind_of(ticket)
-    if ticket.get("state") != "OPEN" or kind not in FOLDER:
-        print("#%d is not an open spam, translation or language ticket - left as it is." % number)
+    if kind not in FOLDER:
+        print("#%d is not a spam, translation or language ticket - left as it is." % number)
+        return 0
+    if kind == "translation":
+        path = accepted_path(pull, repo, kind)
+        try:
+            document = json.loads(shown(SUBMISSION_BRANCH, path) or "{}") if path and fetch_branch(SUBMISSION_BRANCH) else {}
+        except ValueError:
+            document = {}
+        return settle(repo, number, pull, document, path)
+    if ticket.get("state") != "OPEN":
+        print("#%d is closed already - left as it is." % number)
         return 0
     comment(repo, number, accepted_comment(kind, number, pull, repo, accepted_path(pull, repo, kind)))
     run(["gh", "issue", "close", str(number), "--repo", repo, "--reason", "completed"])
@@ -1450,13 +2076,54 @@ def close_accepted(pull, repo):
     return 0
 
 
+def opened_comment(url):
+    return ("Thank you! This is now a pull request: %s\n\nMerging it accepts the submission and closes this ticket. "
+            "Editing the ticket updates the pull request." % url)
+
+
+def name_ticket(repo, issue, result):
+    # A title GitHub's token changes starts no new run, so this cannot loop.
+    if result.ticket_title and result.ticket_title != (issue.get("title") or "").strip():
+        run(["gh", "issue", "edit", str(issue["number"]), "--repo", repo, "--title", result.ticket_title], check=False)
+
+
+def tell_failure(repo, number, kind, ex):
+    print("Failed: %s\n%s" % (" ".join(ex.cmd[:3]), (ex.stderr or "").strip()), file=sys.stderr)
+    try:
+        comment(repo, number, ("Something went wrong storing this profile. " if kind == "profile"
+                               else "Something went wrong turning this ticket into a pull request. ")
+                + "The maintainer can see what in the workflow run.")
+    except subprocess.CalledProcessError:
+        pass
+
+
+def rejected_ticket(pull, repo):
+    """The ticket whose pull request into the submissions branch was closed without a merge, or None."""
+    head = pull.get("head") or {}
+    if pull.get("merged") is not False or (pull.get("base") or {}).get("ref") != SUBMISSION_BRANCH:
+        return None
+    if ((head.get("repo") or {}).get("full_name") or "").lower() != repo.lower():
+        return None
+    match = TICKET_BRANCH.match(head.get("ref") or "")
+    return int(match.group(1)) if match else None
+
+
 def main():
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
         event = json.load(f)
     repo = os.environ["GITHUB_REPOSITORY"]
-    if event.get("pull_request") is not None:
+    if event.get("pull_request") is not None or os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        pull = event.get("pull_request") or {}
         try:
-            return close_accepted(event["pull_request"], repo)
+            rejected = rejected_ticket(pull, repo)
+            if rejected is None and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+                return close_accepted(pull, repo)
+            try:
+                code = turn_down(repo, rejected, pull) if rejected is not None else 0
+            finally:
+                # Whatever became of the tickets, the branch is not left behind.
+                dropped = drop_rejected(repo)
+            return code or dropped
         except subprocess.CalledProcessError as ex:
             print("Failed: %s\n%s" % (" ".join(ex.cmd[:3]), (ex.stderr or "").strip()), file=sys.stderr)
             return 1
@@ -1469,15 +2136,13 @@ def main():
 
     root = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
     number = issue["number"]
+    if kind == "translation":
+        return look_through(repo, issue, root)
 
     try:
         elsewhere = elsewhere_of(repo, "submission/%d" % number) if kind in BUILDERS else None
         result = build(kind, issue, root, elsewhere)
 
-        if result.same_as is not None:
-            print("Ticket #%d says what #%d already says." % (number, result.same_as))
-            comment(repo, number, same_as_comment(result.same_as))
-            return 0
         if result.problems:
             print("Ticket #%d has %d problem(s); telling the submitter." % (number, len(result.problems)))
             comment(repo, number, problems_comment(result, via_relay(issue)))
@@ -1495,25 +2160,15 @@ def main():
                 run(["gh", "issue", "close", str(number), "--repo", repo, "--reason", "completed"])
             return 0
 
-        url, created = publish(result, issue, repo)
+        url, created, _ = publish(result, issue, repo)
         print("Ticket #%d is %s" % (number, url))
         if created:
-            comment(repo, number, "Thank you! This is now a pull request: %s\n\n"
-                                  "Merging it accepts the submission and closes this ticket. Editing the ticket "
-                                  "updates the pull request." % url)
-        # A title GitHub's token changes starts no new run, so this cannot loop.
-        if result.ticket_title and result.ticket_title != (issue.get("title") or "").strip():
-            run(["gh", "issue", "edit", str(number), "--repo", repo, "--title", result.ticket_title], check=False)
-        return 0
+            comment(repo, number, opened_comment(url))
+        name_ticket(repo, issue, result)
     except subprocess.CalledProcessError as ex:
-        print("Failed: %s\n%s" % (" ".join(ex.cmd[:3]), (ex.stderr or "").strip()), file=sys.stderr)
-        try:
-            comment(repo, number, ("Something went wrong storing this profile. " if kind == "profile"
-                                   else "Something went wrong turning this ticket into a pull request. ")
-                    + "The maintainer can see what in the workflow run.")
-        except subprocess.CalledProcessError:
-            pass
+        tell_failure(repo, number, kind, ex)
         return 1
+    return 0
 
 
 if __name__ == "__main__":
