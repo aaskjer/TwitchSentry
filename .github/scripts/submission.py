@@ -960,11 +960,14 @@ def build_language(issue, values, root):
         # Any failure of the download is told to the submitter: a dropped connection is an http.client error.
         except (OSError, ValueError, http.client.HTTPException) as ex:
             result.problems.append("The attached file could not be read back (%s)." % printable(str(ex), 80))
-    elif raw.strip():
+    elif raw.lstrip("\ufeff \t\r\n")[:1] in ("{", "["):
         content = raw
     else:
-        result.problems.append("There is no language file. Drag it into the *Language file* box; typing or "
-                               "pasting its text will not fit.")
+        # Words typed into the box, since the form wants something there: no fault of the file, which never came.
+        result.problems.append(
+            "There is no language file in this ticket%s. Picking it in TwitchSentry's window does not send it along: "
+            "edit the ticket and drag the `.json` file itself into the *Language file* box, as it is. GitHub turns it "
+            "into a link." % (", only typed text" if raw.strip() else ""))
 
     parsed = None
     if content is not None:

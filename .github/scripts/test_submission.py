@@ -642,6 +642,15 @@ class Languages(unittest.TestCase):
         r = self.build(file_url=None, file_text="")
         self.assertTrue(any("no language file" in p for p in r.problems))
 
+    def test_words_in_the_box_are_not_called_a_broken_file(self):
+        # What ticket #101 held: the file was picked in the window and never reached the form.
+        for typed in ("test", "de.json", "_No response_ yet"):
+            r = self.build(file_url=None, file_text=typed)
+            self.assertEqual(len(r.problems), 1, typed)
+            self.assertIn("no language file in this ticket, only typed text", r.problems[0])
+            self.assertIn("drag the `.json` file itself", r.problems[0])
+        self.fetch.assert_not_called()
+
     def test_a_download_failure_is_reported_not_thrown(self):
         self.fetch.side_effect = urllib.error.URLError("timed out")
         r = self.build()
