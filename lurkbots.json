@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 70,
- "updated": "2026-12-25T18:02:38Z",
+ "version": 71,
+ "updated": "2026-12-25T18:44:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -238,6 +238,16 @@
   {
    "id": "1076701153",
    "login": "kezrz35",
+   "reports": 1,
+   "first": "2026-12-25",
+   "last": "2026-12-25",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076704568",
+   "login": "mieay75",
    "reports": 1,
    "first": "2026-12-25",
    "last": "2026-12-25",

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 70,
+ "version": 71,
  "since": 62,
  "changes": [
   {
@@ -71,6 +71,15 @@
    "category": "lurkbot",
    "id": "1076701153",
    "login": "kezrz35",
+   "reports": 1
+  },
+  {
+   "v": 71,
+   "at": "2026-12-25T18:44:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076704568",
+   "login": "mieay75",
    "reports": 1
   }
  ]
