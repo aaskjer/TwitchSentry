@@ -34,7 +34,7 @@ Make sure Streamer.bot does **not** run as administrator, and not from inside a 
 
 **Q: What is Expert Mode?**
 
-Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers on every page for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of Known Patterns, Suggestions, Check Link, Hate Raid Protection and Silent Bot Protection. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them hold an unsaved change, and a click on the note shows them on that page only, still shown the next time the window opens.
+Message Filter, Raid Protection, Follow Wave Protection, Spam Scoring and the Spam Learner each start with a **sensitivity slider** that sets the numbers behind it. ☰ → **Expert Mode** shows those numbers on every page for tuning by hand, plus a *Custom* step on the slider that keeps your own values, and the rarely needed rows of the Spam Learner, Check Link, Hate Raid Protection and Silent Bot Protection. Switching it on changes no setting. Without it, the note under a page's last card says how many rows it hides and how many of them hold an unsaved change, and a click on the note shows them on that page only, still shown the next time the window opens.
 
 ---
 
@@ -72,7 +72,7 @@ A moderator's command is never scanned as ordinary chat, because moderators are 
 | `!vegadd` / `!vegremove` / `!veglist` | Moderators | Vote-Excluded Groups |
 | `!kwadd` / `!kwremove` / `!kwlist` | Moderators | Keywords on Known Patterns |
 | `!tldadd` / `!tldremove` / `!tldlist` | Moderators | Domain endings on Known Patterns |
-| `!bwadd <word> [2h] [twitch] [delete\|timeout\|ban]` / `!bwremove` / `!bwlist` | Moderators | Blocked Words on the Word Filter page; `!bwlist` says only how many there are, unless whispered |
+| `!bwadd <word> [2h] [twitch] [delete\|timeout\|ban]` / `!bwremove` / `!bwlist` | Moderators | Blocked Words on the Word Filter tab of Twitch Integration; `!bwlist` says only how many there are, unless whispered |
 | `!nuke <phrase> [seconds back]` | Moderators | Removes every message with that phrase from the last minute of chat, or as far back as given, by default with a timeout for each sender |
 | `!hateraid [on\|off]` | Moderators | Starts or lifts a Hate Raid Protection lockdown; without on or off it toggles |
 | `!antiraid [on\|off]` | Moderators | Arms or disarms Raid Protection as an incoming raid does; without on or off it toggles |
@@ -116,7 +116,7 @@ Yes. ☰ → **Options...** → *OBS Dock* → **Set Up OBS Dock** writes a dock
 
 **Q: What is the difference between a profile and a backup?**
 
-A backup (**Backup & Restore**, under Help) holds your settings, chat replies, learned spam data, the User History and language files, and if you tick them, logs and cache. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is: 384 of the 585 settings in `configs.json` travel in a profile, while your webhooks, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
+A backup (**Backup & Restore**, under Help) holds your settings, chat replies, learned spam data, the User History and language files, and if you tick them, logs and cache. A profile (☰ → **Profiles...**) is only the policy, how strict this channel is: 385 of the 594 settings in `configs.json` travel in a profile, while your webhooks, API keys, whitelist, every list naming people and install-specific settings stay out. That is why a profile can be shared and a backup can't.
 
 ---
 
@@ -128,7 +128,7 @@ A backup (**Backup & Restore**, under Help) holds your settings, chat replies, l
 
 **Q: What does *(modified)* in the title bar mean?**
 
-The settings the current profile names no longer match it. A **built-in profile** names 34 settings (four of the five sensitivity sliders, all but the Spam Learner's, the 23 dials behind them and seven switches), so only those count. A **saved profile** names all 384, so almost any change counts.
+The settings the current profile names no longer match it. A **built-in profile** names 34 settings (four of the five sensitivity sliders, all but the Spam Learner's, the 23 dials behind them and seven switches), so only those count. A **saved profile** names all 389, so almost any change counts.
 
 ---
 
@@ -206,13 +206,13 @@ The "sales chat": friendly questions, then "your channel looks empty", then a su
 
 **Q: Where do the block lists come from, and do they update?**
 
-From the Spam Learner, the public Stop The Bots list, and the **spam feed**: with **Receive New Entries** on (Known Patterns page), new entries arrive within about a quarter of an hour, each file checked against its published SHA256 first. Each arrives once, so an entry you delete stays deleted, and the feed never touches your custom or voucher patterns. New detection patterns from the feed watch for a day before they count, and never act on their own. **Share With Other Streamers...** on the same card offers your own entries for everyone.
+From the Spam Learner, the public Stop The Bots list, and the **spam feed**: with **Receive New Entries** on (Known Patterns tab of the Spam Learner), new entries arrive within about a quarter of an hour, each file checked against its published SHA256 first. Each arrives once, so an entry you delete stays deleted, and the feed never touches your custom or voucher patterns. New detection patterns from the feed watch for a day before they count, and never act on their own. **Share With Other Streamers...** on the same card offers your own entries for everyone.
 
 ---
 
 **Q: Can I add my own patterns?**
 
-Yes, on **Known Patterns**: keywords, strong keywords, domains, TLDs, custom patterns and voucher patterns.
+Yes, on the Spam Learner's **Known Patterns** tab: keywords, strong keywords, domains, TLDs, custom patterns and voucher patterns.
 
 ---
 
@@ -220,7 +220,7 @@ Yes, on **Known Patterns**: keywords, strong keywords, domains, TLDs, custom pat
 
 **Q: What does it do?**
 
-It studies messages that were actually removed and suggests new keywords, phrases and domain endings. Suggestions wait on the **Suggestions** page until you approve them, or until **Auto Promote Trusted Rules** promotes those that have proven themselves.
+It studies the messages that were removed, and with **Learn From Moderators** on also those a moderator deleted by hand when they name a web address, and suggests the sites adverts send people to and their wording. Suggestions wait on the **Suggestions** tab until you approve them. A spam site that has proven itself is added on its own while **Auto Promote Trusted Rules** is on; a phrase always waits for you.
 
 ---
 
@@ -232,25 +232,25 @@ Only content violations feed it (keywords, patterns, links), never behaviour lik
 
 **Q: Probation vs. trusted?**
 
-New suggestions start on probation and become trusted after **Probation Runs Required** learner runs. Only trusted ones can be auto-promoted.
+New suggestions start on probation and become trusted after **Probation Runs Required** learner runs. Only a trusted spam site can be auto-promoted; a phrase always waits for your approval.
 
 ---
 
 **Q: How do I clear bad suggestions?**
 
-**Clear File** on the Suggestions page. It doesn't touch your active `spam.json` rules.
+**Clear File** on the Spam Learner's Suggestions tab. It doesn't touch your active `spam.json` rules.
 
 ---
 
 **Q: What is Decay?**
 
-Cleanup of rules and suggestions that no longer turn up in recent violations. With **Decay Enabled** on, suggestions are always cleaned up, active rules in `spam.json` only while **Auto Promote Trusted Rules** is on as well, and never a rule the spam feed brought or TwitchSentry shipped. Entries starting with `!` are protected too, while **Protect Manual Rules** is on (the default).
+Cleanup of what the Spam Learner added and nobody posts any more. With **Decay Enabled** on, suggestions still on probation go when they stop turning up. A rule the learner added to `spam.json` itself goes once no removed message has named it for the time under **Forget After** (30 days), and only while **Auto Promote Trusted Rules** is on as well. What you typed or approved, what the spam feed brought and what TwitchSentry shipped is never touched, nor is an entry starting with `!` while **Protect Manual Rules** is on (the default).
 
 ---
 
 **Q: Where can I see what was removed?**
 
-Under Results: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message Spam Scoring and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log page has a day list at the top, and the two message logs have search and a per-account filter. The **User History** is the view per person rather than per day: every ban, timeout, deleted message and warning a viewer ever got, from TwitchSentry and from your moderators.
+Under Results → Logs: the **Action Log** shows each action with the message it was taken on, and the **Spam Log** lists every message Spam Scoring and the Link Filter removed; **Clean Chat Log** is the sample of normal chat the learner compares against. Every log has a day list at the top, and the two message logs have search and a per-account filter. The **User History** is the view per person rather than per day: every ban, timeout, deleted message and warning a viewer ever got, from TwitchSentry and from your moderators.
 
 ---
 
@@ -270,7 +270,7 @@ No, they are the core. Narrow them instead: whitelist domains on the Link Filter
 
 **Q: Where are the Link Filter's settings?**
 
-On the **Link Filter** page: **Whitelisted Domains** and **Always Allowed**, with its chat texts on the Messages tab. **Default Action** and **Timeout Duration** are on General Settings, shared with the Message Filter and Spam Scoring. **Check Every Posted Link** is on the Check Link page.
+On the **Link Filter** page: **Whitelisted Domains** and **Always Allowed**, with its chat texts on the Messages tab. What happens to such a message is set by **Links** under *Default Action* on General Settings, beside **Spam** and **Conduct**, with the **Timeout Duration** all three share. **Check Every Posted Link** is on the Check Link page.
 
 ---
 
@@ -331,7 +331,7 @@ It answers the messages Twitch's AutoMod holds back, by the level and categories
 
 **Q: Held messages are still waiting. What did I miss?**
 
-The switch in the AutoMod page header. It ships off, and with it on, a message rated below **AutoMod Min Level** or outside **AutoMod Categories** still waits. Some held messages wait for your moderators on purpose, whatever that switch says: a held link the Link Filter allows, one under a permit and an exempt viewer's link, and a message held for one of your Blocked Terms that no Word Filter entry matches, or that comes from an exempt viewer. TwitchSentry never approves a held link or a held Blocked Term.
+The switch on the AutoMod tab of Twitch Integration. It ships off, and with it on, a message rated below **AutoMod Min Level** or outside **AutoMod Categories** still waits. Some held messages wait for your moderators on purpose, whatever that switch says: a held link the Link Filter allows, one under a permit and an exempt viewer's link, and a message held for one of your Blocked Terms that no Word Filter entry matches, or that comes from an exempt viewer. TwitchSentry never approves a held link or a held Blocked Term.
 
 ---
 
@@ -409,7 +409,7 @@ Yes: subscribers and VIPs with the switches on the Voting page, plus users and S
 
 **Q: What can it post?**
 
-Alerts go to Discord (through webhooks or a bot of your own), Stoat, GameVox, ntfy and Windows notifications, each on its own tab of the Notifications page with the same switches. Each kind of event has its own switch: deletions, timeouts and bans; Word Filter catches, nukes and changes from the Twitch sync; warnings and escalations; raid arming and raid actions; AutoMod denials, allows, restrictions, blocks and unban requests; malicious and suspicious scans; permits granted, expired and revoked; Spam Learner auto-applies; new spam feed patterns; follow waves and blocked followers; Silent Bots found and viewer spikes; hate raid lockdowns and listed accounts; accounts banned from the Shared Bot List; Offline Protection's chat modes; the summary at stream end; Shield Mode; settings changed by chat command; and undos, from `!tsundo` or a deck button.
+Alerts go to Discord (through webhooks or a bot of your own), Stoat, GameVox, ntfy and Windows notifications, each on its own tab of the Notifications page with the same switches. A slider on each tab, from *Only Important* to *Everything*, sets them in one go, and each kind of event has its own switch: deletions, timeouts and bans; Word Filter catches, nukes and changes from the Twitch sync; warnings and escalations; raid arming and raid actions; AutoMod denials, allows, restrictions, blocks and unban requests; malicious and suspicious scans; permits granted, expired and revoked; Spam Learner auto-applies; new spam feed patterns; follow waves and blocked followers; Silent Bots found and viewer spikes; hate raid lockdowns and listed accounts; accounts banned from the Shared Bot List; Offline Protection's chat modes; the summary at stream end; rules TwitchSentry stopped and faults it cannot fix; Shield Mode; settings changed by chat command; and undos, from `!tsundo` or a deck button.
 
 ---
 
@@ -447,7 +447,7 @@ Windows is holding it back. Check *Do Not Disturb* (*Focus Assist*) and *Setting
 
 **Q: Can I change anything on Home?**
 
-No setting lives there: it reports, and a click on a module's chip or a line opens the page that owns it. The five welcome questions of the first start, which set up the basics, come back under ☰ → *Options...* → *Notices* → **Show The Questions Again**.
+No setting lives there: it reports, and a click on a module's chip or a line opens the page that owns it. The six welcome questions of the first start, which set up the basics, come back under ☰ → *Options...* → *Notices* → **Show The Questions Again**.
 
 ---
 
