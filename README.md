@@ -61,8 +61,8 @@ every decision. It runs entirely inside Streamer.bot on Windows, with nothing to
   jumps without anybody new in chat.
 - 🧠 **Learns from your channel and others.** The [Shared Bot List](Docs/Manual.md#shared-bot-list) bans accounts
   other TwitchSentry channels identified as bots. The [Spam Learner](Docs/Manual.md#spam-learner) mines removed
-  messages for new keywords, phrases and domain endings and proposes them for review, and new spam wording
-  and detection patterns arrive through the [spam feed](Docs/Manual.md#known-patterns) every ten minutes.
+  messages for the sites adverts send people to and for their wording, and proposes them for review. New spam
+  wording and detection patterns arrive through the [spam feed](Docs/Manual.md#known-patterns) every ten minutes.
 - 🤖 **Clears the AutoMod queue.** TwitchSentry answers the messages Twitch's [AutoMod](Docs/Manual.md#automod)
   holds back and denies the held links and Blocked Terms your rules would remove. Allowed links, permits, exempt
   viewers and terms no entry matches wait for your moderators on purpose: TwitchSentry never approves a held

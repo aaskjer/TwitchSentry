@@ -2,7 +2,226 @@
 
 Everything that changed, release by release, newest first. The [releases](https://github.com/aaskjer/TwitchSentry/releases) carry the short version and the download.
 
-**[Overview](https://github.com/aaskjer/TwitchSentry/tree/main)** · **[Manual](Manual.md)** · **[FAQ](../FAQ.md)** · **[Comparison](Comparison.md)** · **[Report a problem](https://github.com/aaskjer/TwitchSentry/issues)**
+**[Overview](../README.md)** · **[Manual](Manual.md)** · **[FAQ](../FAQ.md)** · **[Comparison](Comparison.md)** · **[Report a problem](https://github.com/aaskjer/TwitchSentry/issues)**
+
+---
+
+## v4.1.0-beta.6 - 2026-12-26
+
+[Rules that hold themselves back, a self-check and a smaller settings window](https://github.com/aaskjer/TwitchSentry/releases/tag/v4.1.0-beta.6) · pre-release
+
+### ⚠️ Older versions
+
+- v4.1.0-beta.1 and earlier take the spam feed from `main` without any SHA256 check. For security reasons that copy leaves `main` with the next stable release, and from then on those versions get no more spam feed updates. Until then nothing changes for them.
+
+### ✨ Added
+
+- TwitchSentry holds itself back when it was wrong, without asking. *General Settings → Adjusted By Itself* lists what it
+  changed, with **Put Back** for each.
+  - When one rule hits three different viewers you know within ten minutes, it stops until the stream ends, twelve hours
+    at most. Its timeouts, bans and restrictions against them are taken back, and one alert tells you.
+  - When moderators undo the same rule for three different viewers within thirty days, it acts one step milder for sixty
+    days. TwitchSentry never becomes stricter by itself.
+  - Blocked words, `!nuke`, votings, your own patterns, the feed's known spam sites and a running lockdown are never
+    touched.
+  - An action that rested on little is marked *Close Call* in the Action Log and the OBS dock, beside its undo button.
+- Self-check: every ten minutes TwitchSentry looks for missing, switched off or doubled actions, commands that are off,
+  missing files, a filter that never runs and an account Twitch keeps refusing. It repairs what it can and reports the
+  rest once per problem, without the window being open.
+- Notifications: a slider on every tab, *How Much To Report*, from *Only Important* over *Actions* to *Everything*. The
+  most used switches stay in view, the rest are in expert mode. Existing installs keep exactly the alerts they had.
+  - ntfy: the slider replaces *Priorities To Send*.
+  - Every tab shows on each switch how much its alert matters, from Max to Min, as ntfy did.
+  - *On Stopped Rules And Faults* reports what TwitchSentry stopped by itself and what the self-check cannot fix.
+- Link Filter: *Always Allowed* → *Any Channel* has *Channel Pages* for Twitch and Kick and *Clips* for Kick, all off by default.
+  - Kick's *VOD Links* also allows `kick.com/anychannel/videos/…`, the address Kick uses now.
+- Reply In Chat: the first reply goes out at once, and more of the same kind within ten seconds are counted in one line,
+  such as `7 more messages removed.`
+- Stream summary: names up to five things that stood out, each with its time.
+- User History: *Keep History And Logs For* removes old entries and daily logs after 3, 6, 12 or 24 months. A new install
+  keeps a year, existing installs keep everything until you choose. A ban that still stands is always kept.
+- Always Allowed: links to your own YouTube and Kick channel pass by default when Streamer.bot is signed in to them, like
+  those to your Twitch channel. Existing installs get this once; what you switch off afterwards stays off.
+  - `kick.com/yourchannel` has a switch of its own: *Your Channel Page* under Kick, and `Your Kick Channel Page` for deck
+    buttons and the OBS dock.
+  - *Your Live Stream* under YouTube lets the link to your running stream through, recognised by the id of the broadcast
+    Streamer.bot monitors (`Your YouTube Live Stream` for deck buttons and the OBS dock).
+  - Raid Protection and the bot wave check no longer count a link to your own channel or stream as spam.
+- Notifications: buttons under Discord alerts. Every alert links to the viewer's card and to your Mod View on Twitch
+  (*Link To The Viewer Card And Mod View*, on).
+  - With *Undo And Inspect Buttons* (off), the alerts your Discord bot posts carry **Undo**, which takes a timeout, ban,
+    restriction or block back as `!tsundo` does, and **Inspect**, which shows the clicker the account's age, role and
+    User History. Only the roles and members under *Who May Use Undo And Inspect* can use them.
+  - A burst of Discord alerts with buttons arrives as up to three per message instead of five.
+- Shared Bot List: one request takes 10 accounts a day off the list; a request that names more waits for a maintainer.
+  - The channels that reported a removed account are kept from counting for it again once a maintainer confirmed the
+    removal; until then it takes three independent reports to list it again.
+- Report... and Share With Others: every ticket can go out without a GitHub account. *Send Without Account* now also
+  sends a removal from the Shared Bot List, spam wording, a profile and a complete translation file.
+  - Removals sent that way count as one requester together.
+  - A translation file sent that way needs a name under *Credit*.
+
+### 🔧 Changed
+
+- Default Action is three settings now: **Spam** (Timeout on a new install), **Links** and **Conduct** (Delete). Conduct
+  never bans; a viewer's third removed message within ten minutes brings a one-minute timeout. Existing installs keep
+  their action for all three, except that a ban for conduct becomes a timeout.
+- Several filters that object to the same message agree on the strictest action, instead of whichever was quicker.
+- Regulars stay regulars when Streamer.bot restarts. It takes good messages on at least two days, and timeouts and bans
+  that still count weigh against it.
+- Settings window: 22 pages instead of 29. Action Log, Spam Log and Clean Chat Log are tabs of the new page Logs.
+  Known Patterns and Suggestions are tabs of Spam Learner, the Shared Bot List is a tab of Silent Bot Protection, and
+  AutoMod, Twitch Warn and Word Filter share the new page Twitch Integration.
+  Settings, commands and deck buttons keep their names.
+- The *Shared Bot List* action no longer fills Streamer.bot's action history. Applies when `TwitchSentry-pre-release.sb` is
+  imported.
+- Streamer.bot's Global Variables hold less of TwitchSentry: thirteen that only pace its checks no longer outlive a restart,
+  and what earlier versions left behind is removed at the next start.
+- Shared Bot List: banning from it is off on a new install until you say yes. The welcome questions ask about it.
+  Existing installs keep it on.
+- Shared Bot List: followers and subscribers of your channel are never banned through the list.
+  - The list takes a Silent Bot or Bot Wave report only when Twitch supports it: the profile was never touched, and the
+    account was made on a known bot day, on the same day as at least two other reported accounts, or for a bot wave at
+    most 30 days before its report.
+  - Two channels confirm an account only when they report through different network operators, and an install counts
+    once the list has known it for a week.
+- Share With Others: a shared profile is stored without the chat texts that hold an address.
+  - A language file or fix sent as `pt-br` belongs to `pt-BR` instead of becoming a second language.
+  - A translation with an invisible character above U+FFFF is turned away like any other invisible one.
+  - Spam wording or a translation that is not taken up gets an answer on its ticket, which is closed then.
+- Spam Learner: it now looks for the sites adverts send people to. Only those are added on their own; a phrase stays a
+  suggestion until you approve it, and is suggested only once two different adverts held it.
+  - *Learn From Moderators* (on): it also learns from a message a moderator or another bot deletes by hand, when that
+    message names a web address. What is found this way is never added on its own.
+  - Domain endings are no longer learnt: they come from the official IANA list and from your own list on Known Patterns.
+    Endings the learner had suggested are dropped, those already in your lists stay.
+  - Decay goes by time: a rule the learner added itself leaves the lists once no removed message has named it for 30 days
+    (*Forget After*). It never removes an entry you typed or approved, and Auto Promote no longer adds and removes the
+    same rule over and over.
+  - Well-known sites, ignored words and words your chat uses every day are not learned from a bot wave.
+  - Adverts the Link Filter removes at the same moment all reach the Spam Log and the learner.
+  - A learnt phrase keeps the small words between its two (`boost your stream`), so Spam Scoring finds it in the advert
+    it came from. Suggestions no message can match are dropped.
+  - A domain written in other letters or behind `www.` is learnt as the name it spells. An everyday word, the last word
+    of a sentence and the end of a name torn apart are no longer taken for one.
+  - A suggestion counts one sighting per removed message that names it, and a trusted one stays until you have looked
+    at it.
+  - A site merely named beside an advert's own address is suggested but not promoted by itself.
+  - A viewer's first three messages stay out of the clean-chat sample, and so do the lines of accounts removed for spam.
+  - A spam site it added itself, or one you approved, is offered for sharing in a notice at the top of the window while
+    the spam feed lacks it. *Share...* opens the share dialog with those sites ticked; nothing is sent before you say so
+    there.
+  - The downloaded lists of everyday words and of domain endings are renewed once a month, for Link Filter and Check Link
+    too. *Stop-Words Cache* and *TLD Cache* are gone.
+  - The custom trigger *Spam Learner Applied* hands over `tsDomains` only; `tsPhrases` and `tsTLDs` are gone.
+- Betas have a branch of their own, [`beta`](https://github.com/aaskjer/TwitchSentry/tree/beta): the Manual, the FAQ and
+  this changelog as the newest beta has them. A beta's window opens them there, a stable release's on `main`.
+
+### 🐛 Fixed
+
+- Link Filter and Check Link read links as Twitch does: `https://evil.com,join now`, `https:///evil.com` and a path
+  that climbs out of an allowed one with `..` no longer slip through.
+- User lists: a viewer on Exclude Single Users, Trusted Users, Trusted Raiders or Voting's Excluded Users stays on it after
+  changing their name on Twitch, and whoever takes the old name is not on it.
+- Bot wave check: every YouTube video, clip and channel and every Discord invite counts on its own, however its address is
+  written, so new viewers posting different ones are no longer taken for a wave.
+- Link Filter: messages arriving together are each judged on their own, so a Shared Chat guest set to Delete Only is no
+  longer banned along with a viewer of yours.
+- Message Filter and Word Filter: a character no text may hold (U+FFFF) no longer lets a message past them.
+- Message Filter: Korean messages are measured by their characters, not by the letters inside them, and stacked Tibetan
+  letters are no longer taken for Zalgo.
+- Message Filter: numbers such as 1000000, laughter in Chinese or Korean, `……` and emote names in capitals are no longer
+  taken for spam.
+- Spam Filter: ordinary sentences that share words with an advert, and questions about one, are left alone.
+  - In a bot wave, each account is acted on once.
+  - Adverts written with invisible gaps, wide dots, digits for letters or no space after a full stop are recognised.
+  - A known spam domain counts in a long friendly message too, and your own whitelist outranks the list of spam domains.
+  - A known spam domain written apart (`viewzilla .shop for more`) is found with the sentence going on behind it.
+- Hate Raid Protection: a lockdown lifted while it is still starting leaves nothing switched on, and one rehearsed in test
+  mode ends with test mode instead of standing in the way of a real one.
+  - A raider who is a moderator or VIP in your channel is never banned with the wave.
+  - A downloaded list that comes back empty does not replace the full one.
+- Follow Wave Protection: an account Twitch gives no information about is reported and never blocked on its name alone.
+- Raid Protection, Hate Raid Protection, Follow Wave Protection, Message Filter and Offline Protection switch their chat
+  modes on even when a list left over from an earlier stream says they already are.
+  - A slow, follower-only, sub-only or emote-only mode you had on yourself comes back as you had it, and is never made
+    milder meanwhile.
+- Voting: votes that arrive after one has passed no longer start the next, `!vote` with something that is no name no longer
+  repeats it in chat, votes cast in test mode do not count afterwards, and nobody is voted out while the VIP list cannot
+  be read.
+- Twitch Warn: several violations at once escalate once.
+  - The warning goes to the viewer who broke the rule. When somebody else wrote while Twitch was still removing the
+    message, they could be warned in their place, up to the timeout or ban that ends the warnings.
+- `!tsundo` lifts nothing in test mode. It says what it would undo, and the entry stays on the list.
+- Backup: a backup into one of TwitchSentry's own folders no longer leaves that folder out, and a file missing from the
+  copy is reported.
+- Word Filter: words in Japanese, Chinese, Thai, Lao, Burmese and Khmer are found inside a sentence.
+  - Held letters with a double one in the middle (`heeelllooo`) and a number behind a disguised word (`h4te123`) no
+    longer hide it.
+  - The same `!nuke` sent twice at once acts once.
+- Chat commands: several names or words separated by commas are added as single entries.
+  - `!tsundo` skips an action Twitch refused to take back twice; with the viewer's name it can still be asked for.
+- Check Link: while VirusTotal gives no answer, no link is called safe on the second scanner's word alone.
+  - Check Every Posted Link judges each link by the viewer who posted it, not by whoever wrote right after.
+- Shared Bot List: while Twitch does not answer, accounts wait instead of being given up, and lifting a ban waits for the
+  account's name of today.
+- Notifications: a slow platform or channel no longer holds up the others, and one alert that fails takes no other along.
+  - In a busy chat no alert is lost, and no chat message of TwitchSentry's, because somebody wrote just as it was sent.
+  - Links and code marks in a viewer's message show as typed.
+  - The Discord bot's token goes to Discord only, whatever host a webhook address names.
+- Report...: log lines in a ticket also lose `ws://` and `rtmp://` addresses, paths written with `/`, and tokens.
+- Status Log: no warning about the update check when Streamer.bot reloads the settings action while the check is on its
+  way.
+- Chat Bot badge: a message Twitch took without answering in time is not posted a second time.
+- AutoMod: denials arriving together restrict a viewer once.
+  - Links Twitch holds for review at the same moment are each answered; the first no longer stays in the queue.
+- Word Filter: Reset Everything, or settings without a word list, no longer takes your words off Twitch's Blocked Terms.
+- Deck: the panic button does nothing while the settings cannot be read, instead of ending with empty ones.
+  - Arguments a TwitchSentry trigger hands over, such as `tsTestMode`, are no longer taken for a button's order.
+  - An unban or a lifted timeout on Twitch takes the action off the dock's undo list.
+- User History: an entry written after an interrupted one is no longer lost.
+  - What cannot be written while another program holds the file is added with the next entry.
+  - A viewer whose name is all digits is no longer mixed up with the account of that id.
+- Stream summary: chat modes and Shield Mode are named, and nothing a viewer wrote is counted as an action.
+- Settings window: a single value of the wrong kind in the settings file no longer keeps it from opening, and a viewer
+  trusted from the OBS dock stays trusted when you edit the list in the open window.
+  - A profile with negative or absurdly large numbers is applied without them.
+  - Importing a profile asks before it replaces a saved one of the same name.
+  - A log another program holds, or a language code that is no file name, no longer keeps it from opening.
+  - Entries added from chat while the window is open survive the next Save in every case.
+  - A number box that holds no number, or a negative one, gets its earlier value back, and a notice names it.
+  - Settings files are written whole or not at all, and one cut off half-way is reported as damaged.
+  - Durations offer only the steps a module really uses.
+- Message Filter: the stricter the slider, the older an account must be to count as established. It ran the wrong way
+  round, from 60 days on Very relaxed down to 14 on Very strict. A slider on one of its steps gets the new number.
+- Raid Protection: Relaxed and Very relaxed now act on a swarm posting spam wording, which they never did. They still need
+  more accounts for it than Normal.
+- Profiles saved by v4.0 or an early beta bring their Silent Bot Protection and Shared Chat settings along.
+- Action Log: undoing a nuke no longer freezes the window, and actions on viewers whose name is shown in
+  another script can be undone from there as well.
+  - Home counts timeouts and bans of a text wave, and no longer counts refused ones or what moderators did by hand.
+- Improve A Translation: switching the language while a ticket is being sent no longer ends the window or mixes up drafts.
+  - What you open with 'Send To GitHub' stays here as a copy for 30 days, and comes back with one click if you did not
+    submit it there.
+  - A wording that more than ten streamers send in for the same text is accepted by itself and reaches every install
+    without waiting for the maintainer. Tickets sent without a GitHub account count as one streamer together.
+- Report...: a text too long for a GitHub link is reported instead of opening a page that fails.
+- Backup & Restore: a restore that fails half way puts everything back as it was, and the copies in your own backup folder
+  are offered even when the settings file is damaged.
+- Word Filter: test mode leaves Twitch's Blocked Terms alone.
+- Spam Feed: a feed that cannot be read for a moment no longer forgets which patterns you armed.
+- OBS dock: a slow answer from Streamer.bot no longer empties a panel, and a double click no longer counts as confirmed.
+  - It connects again after Streamer.bot restarts while it signs in, instead of calling the password wrong.
+- Shared Bot List: a ban placed through the list is lifted when a channel takes its report back or Twitch comes to
+  protect the account, not only when somebody asks for the account to come off the list.
+  - A removal reaches every install even when the account had already left the list.
+  - A spared account is looked at again after a week, so a former VIP or moderator is no longer spared for good.
+  - A list index that cannot be read no longer stops the round, and nothing is banned on fewer than two reports.
+- Silent Bot Protection: an account is looked up once more before it is reported or banned, and left alone when its
+  profile was filled in since, it became an affiliate or partner, or its name belongs to another account by now.
+  - An account a moderator let back in no longer counts towards a same-day group, and neither does one looked up
+    under a name shape you have changed since.
+  - A same-day group of fewer than three accounts is acted on here as set, but not reported to the Shared Bot List.
 
 ---
 
