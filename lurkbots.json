@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 73,
- "updated": "2026-12-27T17:12:38Z",
+ "version": 74,
+ "updated": "2026-12-27T17:36:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -261,6 +261,16 @@
    "reports": 1,
    "first": "2026-10-17",
    "last": "2026-10-17",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076699837",
+   "login": "nauni46",
+   "reports": 1,
+   "first": "2026-12-27",
+   "last": "2026-12-27",
    "reasons": [
     "known_day"
    ]
