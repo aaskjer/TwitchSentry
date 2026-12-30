@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 79,
- "updated": "2026-12-30T17:50:38Z",
+ "version": 80,
+ "updated": "2026-12-30T20:26:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -91,6 +91,16 @@
    "reports": 1,
    "first": "2026-12-01",
    "last": "2026-12-01",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076702657",
+   "login": "dtxip05",
+   "reports": 1,
+   "first": "2026-12-30",
+   "last": "2026-12-30",
    "reasons": [
     "known_day"
    ]
