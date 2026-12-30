@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 77,
+ "version": 78,
  "since": 65,
  "changes": [
   {
@@ -107,6 +107,15 @@
    "category": "spam",
    "id": "9002",
    "login": "hurleturia",
+   "reports": 1
+  },
+  {
+   "v": 78,
+   "at": "2026-12-30T17:18:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076704566",
+   "login": "wvzuc76",
    "reports": 1
   }
  ]
