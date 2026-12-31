@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 80,
+ "version": 81,
  "since": 65,
  "changes": [
   {
@@ -135,6 +135,30 @@
    "id": "1076702657",
    "login": "dtxip05",
    "reports": 1
+  },
+  {
+   "v": 81,
+   "at": "2026-12-31T17:46:38Z",
+   "op": "remove",
+   "category": "lurkbot",
+   "id": "1076702658",
+   "why": "gone"
+  },
+  {
+   "v": 81,
+   "at": "2026-12-31T17:46:38Z",
+   "op": "remove",
+   "category": "lurkbot",
+   "id": "1076702689",
+   "why": "gone"
+  },
+  {
+   "v": 81,
+   "at": "2026-12-31T17:46:38Z",
+   "op": "remove",
+   "category": "lurkbot",
+   "id": "1076704565",
+   "why": "gone"
   }
  ]
 }

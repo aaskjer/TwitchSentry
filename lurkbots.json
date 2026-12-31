@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 80,
- "updated": "2026-12-30T20:26:38Z",
+ "version": 81,
+ "updated": "2026-12-31T17:46:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -246,16 +246,6 @@
    ]
   },
   {
-   "id": "1076702658",
-   "login": "kdyow75",
-   "reports": 1,
-   "first": "2026-10-17",
-   "last": "2026-10-17",
-   "reasons": [
-    "known_day"
-   ]
-  },
-  {
    "id": "1076701153",
    "login": "kezrz35",
    "reports": 1,
@@ -466,16 +456,6 @@
    ]
   },
   {
-   "id": "1076702689",
-   "login": "vspdm68",
-   "reports": 1,
-   "first": "2026-10-17",
-   "last": "2026-10-17",
-   "reasons": [
-    "known_day"
-   ]
-  },
-  {
    "id": "1076704566",
    "login": "wvzuc76",
    "reports": 1,
@@ -541,16 +521,6 @@
    "reports": 1,
    "first": "2026-12-12",
    "last": "2026-12-12",
-   "reasons": [
-    "known_day"
-   ]
-  },
-  {
-   "id": "1076704565",
-   "login": "zcpvp85",
-   "reports": 1,
-   "first": "2026-12-04",
-   "last": "2026-12-04",
    "reasons": [
     "known_day"
    ]
