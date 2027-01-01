@@ -1,26 +1,8 @@
 {
  "schema": 1,
- "version": 82,
- "since": 67,
+ "version": 83,
+ "since": 69,
  "changes": [
-  {
-   "v": 68,
-   "at": "2026-12-25T17:02:38Z",
-   "op": "add",
-   "category": "spam",
-   "id": "1619676055",
-   "login": "anteriornovelkqmwzgn5ygah",
-   "reports": 1
-  },
-  {
-   "v": 69,
-   "at": "2026-12-25T17:12:38Z",
-   "op": "add",
-   "category": "lurkbot",
-   "id": "1076701191",
-   "login": "znukr12",
-   "reports": 1
-  },
   {
    "v": 70,
    "at": "2026-12-25T18:02:38Z",
@@ -151,6 +133,15 @@
    "category": "spam",
    "id": "1619676055",
    "why": "gone"
+  },
+  {
+   "v": 83,
+   "at": "2027-01-01T17:34:38Z",
+   "op": "add",
+   "category": "lurkbot",
+   "id": "1076704574",
+   "login": "semfw76",
+   "reports": 1
   }
  ]
 }
