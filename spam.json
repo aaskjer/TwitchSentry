@@ -1,20 +1,10 @@
 {
  "schema": 1,
- "version": 81,
- "updated": "2026-12-31T17:46:38Z",
+ "version": 82,
+ "updated": "2027-01-01T17:04:38Z",
  "category": "spam",
  "banFrom": 2,
  "accounts": [
-  {
-   "id": "1619676055",
-   "login": "anteriornovelkqmwzgn5ygah",
-   "reports": 1,
-   "first": "2026-12-25",
-   "last": "2026-12-25",
-   "reasons": [
-    "strong_keyword"
-   ]
-  },
   {
    "id": "9002",
    "login": "hurleturia",

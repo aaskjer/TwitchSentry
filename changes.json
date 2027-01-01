@@ -1,24 +1,8 @@
 {
  "schema": 1,
- "version": 81,
- "since": 65,
+ "version": 82,
+ "since": 67,
  "changes": [
-  {
-   "v": 66,
-   "at": "2026-12-24T17:28:38Z",
-   "op": "remove",
-   "category": "lurkbot",
-   "id": "1076704608",
-   "why": "gone"
-  },
-  {
-   "v": 67,
-   "at": "2026-12-24T17:44:38Z",
-   "op": "remove",
-   "category": "lurkbot",
-   "id": "1076701175",
-   "why": "gone"
-  },
   {
    "v": 68,
    "at": "2026-12-25T17:02:38Z",
@@ -158,6 +142,14 @@
    "op": "remove",
    "category": "lurkbot",
    "id": "1076704565",
+   "why": "gone"
+  },
+  {
+   "v": 82,
+   "at": "2027-01-01T17:04:38Z",
+   "op": "remove",
+   "category": "spam",
+   "id": "1619676055",
    "why": "gone"
   }
  ]

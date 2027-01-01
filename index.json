@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": 81,
- "updated": "2026-12-31T17:46:38Z",
+ "version": 82,
+ "updated": "2027-01-01T17:04:38Z",
  "banFrom": 2,
  "lists": {
   "spam": {
    "file": "spam.json",
    "text": "spam.txt",
-   "count": 2,
+   "count": 1,
    "confirmed": 0
   },
   "lurkbot": {
@@ -25,7 +25,7 @@
  },
  "changes": {
   "file": "changes.json",
-  "since": 65
+  "since": 67
  },
  "removed": {
   "file": "removed.json",
