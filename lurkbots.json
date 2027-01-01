@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "version": 84,
- "updated": "2027-01-01T19:28:38Z",
+ "version": 85,
+ "updated": "2027-01-01T19:48:38Z",
  "category": "lurkbot",
  "banFrom": 2,
  "accounts": [
@@ -261,6 +261,16 @@
    "reports": 1,
    "first": "2026-12-25",
    "last": "2026-12-25",
+   "reasons": [
+    "known_day"
+   ]
+  },
+  {
+   "id": "1076699846",
+   "login": "kurty80",
+   "reports": 1,
+   "first": "2027-01-01",
+   "last": "2027-01-01",
    "reasons": [
     "known_day"
    ]
