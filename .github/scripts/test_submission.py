@@ -324,6 +324,11 @@ class Profiles(unittest.TestCase):
         r = self.build(settings={"discordWebhookUrl": "https://discord.com/api/webhooks/1/abc"})
         self.assertTrue(any("`discordWebhookUrl`" in p for p in r.problems))
 
+    def test_such_a_setting_in_another_case_is_turned_away_too(self):
+        for name in ("TrustedUsers", "WHITELISTDOMAINS", "excludedusers", "SettingsSchema"):
+            r = self.build(settings={name: "evil.example", "mgScoreThreshold": 1.1})
+            self.assertTrue(any("`%s`, which a profile never shares" % name in p for p in r.problems), name)
+
     def test_the_feed_switch_never_travels_in_a_profile(self):
         r = self.build(settings={"spamFeedEnabled": False})
         self.assertTrue(any("`spamFeedEnabled`" in p for p in r.problems))

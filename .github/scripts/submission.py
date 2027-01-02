@@ -204,6 +204,8 @@ PROFILE_EXCLUDED = [
     "ntfyNotifySilentBots", "ntfyNotifyViewbotAlarm", "ntfyNotifyFeedPatterns", "ntfyNotifyStreamSummary", "ntfyNotifyHateRaid", "ntfyNotifyHateListed", "ntfyNotifyBotList",
     "ntfyNotifyOffline", "ntfyNotifyShieldMode", "ntfyNotifyConfigChanges", "ntfyNotifyUndo", "ntfyNotifyModActions",
 ]
+# Whatever the case: an install fills its settings without regard to it, so TrustedUsers is trustedUsers.
+_NEVER_IN_PROFILE = {name.lower() for name in PROFILE_EXCLUDED}
 SECRET_NAME_PARTS = ["apikey", "webhook", "token", "secret", "password"]
 # What chat would show as a link: an address with its scheme or www., or a bare name.tld. A profile is stored
 # without a review and its texts are what the importing channel's bot then says, so none of them carries one.
@@ -622,7 +624,7 @@ def _profile_setting_problems(settings):
         if not SETTING_NAME.match(key):
             problems.append("`%s` is not a setting name." % printable(key, 40))
             continue
-        if key in PROFILE_EXCLUDED:
+        if key.lower() in _NEVER_IN_PROFILE:
             problems.append("It carries `%s`, which a profile never shares." % key)
             continue
         if key in PROFILE_NUMBER_MAPS:
